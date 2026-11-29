@@ -99,7 +99,10 @@ describe('Staying signed in (15-minute access tokens)', () => {
     const { api, onUnauthorized } = client()
 
     const body = { resident_id: 'r1', amount_paise: 600000, method: 'cash' }
-    const { data } = await api.POST('/api/v1/payments', { body: body as never })
+    const { data } = await api.POST('/api/v1/payments', {
+      params: { header: { 'x-org-id': 'org-1' } },
+      body: body as never,
+    })
 
     expect(data).toEqual({ id: 'pay-1' })
     expect(bodies).toHaveLength(2)
