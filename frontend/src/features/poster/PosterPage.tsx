@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import QRCode from 'qrcode'
-import { Download, Printer } from 'lucide-react'
+import { Download, Printer, Share2 } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { Money } from '@/components/Money'
@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/card'
 import { LoadingRows, Notice, PageHeader } from '@/components/ui/misc'
 import { usePropertyQuery } from '@/features/properties/api'
 import { joinUrl } from './qrUrl'
+import { canShare, dataUrlToFile, share } from '@/lib/share'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -81,6 +82,20 @@ export function PosterPage() {
             <Printer aria-hidden="true" />
             Print
           </Button>
+          {canShare() && qrPng && (
+            <Button
+              type="button"
+              variant="secondary"
+              className="col-span-2 sm:col-auto"
+              onClick={async () => {
+                const file = await dataUrlToFile(qrPng, `reception-qr-${p.qr_slug}.png`)
+                await share({ title: `${p.name}: scan to check in`, url: url ?? undefined, files: [file] })
+              }}
+            >
+              <Share2 aria-hidden="true" />
+              Share QR
+            </Button>
+          )}
         </div>
       </div>
 

@@ -40,7 +40,7 @@ export function OwnerLayoutRoute() {
       userName={session.me.full_name}
       onLogout={logout}
       onSwitchOrg={switchOrg}
-      badges={{ '/owner/approvals': approvalsCount }}
+      badges={{ '/owner/approvals': approvalsCount, '/owner/more': approvalsCount }}
     >
       <Outlet />
     </OwnerShell>
@@ -70,7 +70,7 @@ export function CaretakerLayoutRoute() {
       userName={session.me.full_name}
       onLogout={logout}
       onSwitchOrg={switchOrg}
-      badges={{ '/caretaker/check-ins': checkInsCount }}
+      badges={{ '/caretaker/check-ins': checkInsCount, '/caretaker/more': checkInsCount }}
     >
       <Outlet />
     </CaretakerShell>

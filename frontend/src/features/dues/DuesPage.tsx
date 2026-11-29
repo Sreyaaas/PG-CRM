@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Check, FilePlus2, HandCoins, MessageCircle, Download } from 'lucide-react'
-import { Link, useLocation } from 'react-router-dom'
+import { Check, FilePlus2, HandCoins, IndianRupee, MessageCircle, Download } from 'lucide-react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { DateText } from '@/components/DateText'
 import { Money } from '@/components/Money'
 import { useToast } from '@/components/Toast'
@@ -13,6 +13,7 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { useOrgId, usePropertiesQuery } from '@/features/properties/api'
 import { getErrorMessage } from '@/features/residents/api'
 import { LogPaymentSheet } from '@/features/payments/LogPaymentSheet'
+import { PayerPickerSheet, type Payer } from '@/features/payments/PayerPickerSheet'
 import { downloadCsv, paiseToRupeesText, toCsv, todayIST } from '@/lib/csv'
 import { useDuesQuery, useGenerateInvoices, type DueRow } from './api'
 import { useReminders } from './reminders'
@@ -154,7 +155,19 @@ export function DuesPage() {
   const { showToast } = useToast()
   const [propertyId, setPropertyId] = useState<string | null>(null)
   const [remindAllOpen, setRemindAllOpen] = useState(false)
-  const [logFor, setLogFor] = useState<DueRow | null>(null)
+  const [logFor, setLogFor] = useState<Payer | null>(null)
+  const [params, setParams] = useSearchParams()
+  const overdueOnly = params.get('filter') === 'overdue'
+  const pickerOpen = params.get('collect') === '1'
+  const setParam = (key: string, value: string | null) =>
+    setParams(
+      (p) => {
+        if (value === null) p.delete(key)
+        else p.set(key, value)
+        return p
+      },
+      { replace: true },
+    )
   const orgId = useOrgId()
   const reminders = useReminders(orgId)
   const base = pathname.startsWith('/owner') ? '/owner' : '/caretaker'
@@ -164,9 +177,11 @@ export function DuesPage() {
   const dues = useDuesQuery(propertyId)
   const generate = useGenerateInvoices()
 
-  const rows = dues.data ?? []
-  const overdueRows = rows.filter((r) => r.days_overdue > 0)
-  const total = rows.reduce((sum, r) => sum + r.outstanding_paise, 0)
+  const allRows = dues.data ?? []
+  const overdueRows = allRows.filter((r) => r.days_overdue > 0)
+  const rows = overdueOnly ? overdueRows : allRows
+  const total = allRows.reduce((sum, r) => sum + r.outstanding_paise, 0)
+  const overdueTotal = overdueRows.reduce((sum, r) => sum + r.outstanding_paise, 0)
 
   function handleGenerate() {
     generate.mutate(propertyId, {
@@ -179,10 +194,14 @@ export function DuesPage() {
   return (
     <div className="flex flex-col gap-5">
       <PageHeader
-        title={isOwner ? 'Money' : 'Payments'}
+        title={isOwner ? 'Money' : 'Dues'}
         description="Residents who owe rent, most overdue first."
         actions={
           <>
+            <Button type="button" variant="brand" onClick={() => setParam('collect', '1')}>
+              <IndianRupee aria-hidden="true" />
+              Log payment
+            </Button>
             {overdueRows.length > 0 && (
               <Button type="button" variant="secondary" onClick={() => setRemindAllOpen(true)}>
                 <MessageCircle aria-hidden="true" />
@@ -245,7 +264,23 @@ export function DuesPage() {
       {dues.data && (
         <div className="grid grid-cols-2 gap-3">
           <StatTile label="Total due" value={<Money paise={total} />} highlight={total > 0} />
-          <StatTile label="Residents with dues" value={<span className="tabular-nums">{rows.length}</span>} />
+          <StatTile label="Residents with dues" value={<span className="tabular-nums">{allRows.length}</span>} />
+        </div>
+      )}
+
+      {dues.data && allRows.length > 0 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Show dues">
+          <Chip pressed={!overdueOnly} onClick={() => setParam('filter', null)}>
+            Everyone {allRows.length}
+          </Chip>
+          <Chip pressed={overdueOnly} onClick={() => setParam('filter', 'overdue')}>
+            Overdue {overdueRows.length}
+            {overdueRows.length > 0 && (
+              <span className="ml-1 font-normal text-muted">
+                · <Money paise={overdueTotal} />
+              </span>
+            )}
+          </Chip>
         </div>
       )}
 
@@ -253,7 +288,9 @@ export function DuesPage() {
 
       <Card className="overflow-hidden" aria-label="Dues">
         {dues.isLoading && <LoadingRows label="Loading dues…" rows={4} />}
-        {dues.data && rows.length === 0 && <EmptyState>No one owes anything right now.</EmptyState>}
+        {dues.data && rows.length === 0 && (
+          <EmptyState>{overdueOnly && allRows.length > 0 ? 'Nobody is overdue.' : 'No one owes anything right now.'}</EmptyState>
+        )}
         {rows.length > 0 && (
           <CardList>
             {rows.map((r) => (
@@ -263,7 +300,9 @@ export function DuesPage() {
                 base={base}
                 reminded={reminders.isRemindedToday(r.resident_id)}
                 onRemind={(row) => reminders.send(row.resident_id, row.whatsapp_url)}
-                onLog={setLogFor}
+                onLog={(row) =>
+                  setLogFor({ residentId: row.resident_id, name: row.full_name, outstandingPaise: row.outstanding_paise })
+                }
               />
             ))}
           </CardList>
@@ -277,11 +316,20 @@ export function DuesPage() {
         isReminded={reminders.isRemindedToday}
         onRemind={(row) => reminders.send(row.resident_id, row.whatsapp_url)}
       />
+      <PayerPickerSheet
+        open={pickerOpen && !logFor}
+        onClose={() => setParam('collect', null)}
+        dues={allRows}
+        onPick={(payer) => {
+          setParam('collect', null)
+          setLogFor(payer)
+        }}
+      />
       {logFor && (
         <LogPaymentSheet
-          residentId={logFor.resident_id}
-          residentName={logFor.full_name}
-          outstandingPaise={logFor.outstanding_paise}
+          residentId={logFor.residentId}
+          residentName={logFor.name}
+          outstandingPaise={logFor.outstandingPaise}
           onClose={() => setLogFor(null)}
         />
       )}

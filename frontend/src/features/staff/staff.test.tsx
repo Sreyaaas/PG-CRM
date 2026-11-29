@@ -166,7 +166,7 @@ describe('Staff screen', () => {
     renderStaff()
     await addCaretaker()
     expect(
-      await screen.findByText(/already has a PG-CRM account; they'll use their existing password/),
+      await screen.findByText(/already has a NivasOS account; they'll use their existing password/),
     ).toBeInTheDocument()
   })
 

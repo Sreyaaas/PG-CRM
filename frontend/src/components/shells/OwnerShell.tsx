@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 import { OWNER_NAV as NAV, OWNER_QUICK_ACTIONS } from './navConfig'
 import { BottomNav, CountBadge, QuickActionsSheet, TopBar, useIsActive, type ShellAccount } from './ShellParts'
 
-const SIDEBAR_ITEMS = [NAV.today, NAV.residents, NAV.beds, NAV.approvals, NAV.complaints, NAV.properties, NAV.money, NAV.expenses, NAV.staff]
+const SIDEBAR_ITEMS = [NAV.today, NAV.money, NAV.approvals, NAV.residents, NAV.beds, NAV.properties, NAV.complaints, NAV.expenses, NAV.staff]
 
 export interface OwnerShellProps {
   orgName?: string
@@ -20,7 +20,7 @@ export interface OwnerShellProps {
 }
 
 export function OwnerShell({
-  orgName = 'PG-CRM',
+  orgName = 'NivasOS',
   userName,
   onLogout,
   onSwitchOrg,
@@ -46,7 +46,7 @@ export function OwnerShell({
       >
         <div className="flex h-14 items-center gap-2.5 px-4 pt-[env(safe-area-inset-top)]">
           <BrandMark size="sm" />
-          <span className="text-[15px] font-bold tracking-[-0.02em]">PG-CRM</span>
+          <span className="text-[15px] font-bold tracking-[-0.02em]">NivasOS</span>
         </div>
         <div className="px-3 pb-2 pt-1">
           <button
@@ -90,7 +90,7 @@ export function OwnerShell({
 
       <BottomNav
         label="Owner bottom navigation"
-        left={[NAV.today, NAV.approvals]}
+        left={[NAV.today, NAV.money]}
         right={[NAV.properties, NAV.more]}
         exactRoot="/owner"
         badges={badges}

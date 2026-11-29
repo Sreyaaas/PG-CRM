@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { DateText } from '@/components/DateText'
 import { Money } from '@/components/Money'
@@ -14,6 +14,7 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { countBeds } from '@/features/home/useBoards'
 import { usePropertiesQuery } from '@/features/properties/api'
 import { useBedBoardQuery, type BoardBed, type BoardRoom } from '@/features/rooms/api'
+import { PeopleSwitch } from '@/features/residents/PeopleSwitch'
 import { cn } from '@/lib/utils'
 
 type BedFilter = 'all' | 'occupied' | 'vacant' | 'on_notice' | 'reserved'
@@ -165,7 +166,11 @@ export function BedBoardPage() {
   )
 
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>('')
-  const [filter, setFilter] = useState<BedFilter>('all')
+  const [searchParams] = useSearchParams()
+  const [filter, setFilter] = useState<BedFilter>(() => {
+    const s = searchParams.get('status')
+    return s === 'vacant' || s === 'occupied' || s === 'on_notice' || s === 'reserved' ? s : 'all'
+  })
   const [floorFilter, setFloorFilter] = useState<number | 'all'>('all')
   const [acFilter, setAcFilter] = useState<AcFilter>('all')
   const [selectedVacant, setSelectedVacant] = useState<{ bed: BoardBed; room: BoardRoom } | null>(null)
@@ -229,6 +234,7 @@ export function BedBoardPage() {
 
   return (
     <div className="flex flex-col gap-5">
+      {!routePropertyId && <PeopleSwitch base={rolePrefix} active="rooms" />}
       <PageHeader
         back={backLink}
         title="Bed board"

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PropertyChecklist } from './PropertyChecklist'
 import { useAddStaff } from './useStaff'
+import { normalizeIndianMobile, PHONE_INPUT_MAX_LENGTH } from '@/lib/phone'
 
 type Property = components['schemas']['Property']
 
@@ -77,7 +78,7 @@ export function AddCaretakerForm({
     return (
       <div className="flex flex-col gap-3 rounded-card border border-line bg-surface shadow-sm p-4">
         <p role="status" className="text-[14px] text-ink">
-          This person already has a PG-CRM account; they'll use their existing password.
+          This person already has a NivasOS account; they'll use their existing password.
         </p>
         <Button
           type="button"
@@ -108,9 +109,9 @@ export function AddCaretakerForm({
           enterKeyHint="next"
           type="tel"
           inputMode="numeric"
-          maxLength={10}
+          maxLength={PHONE_INPUT_MAX_LENGTH}
           placeholder="9876543210"
-          {...register('phone')}
+          {...register('phone', { setValueAs: normalizeIndianMobile })}
           className="tabular-nums"
         />
         {errors.phone && (

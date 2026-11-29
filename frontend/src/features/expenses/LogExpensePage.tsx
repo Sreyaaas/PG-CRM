@@ -1,3 +1,4 @@
+import { isIosSafari } from '@/features/settings/installPrompt'
 import { useEffect, useRef, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
@@ -104,6 +105,7 @@ export function LogExpensePage() {
   const [locating, setLocating] = useState(false)
   const [photoError, setPhotoError] = useState('')
   const [locationError, setLocationError] = useState('')
+  const [iosLocationHelp, setIosLocationHelp] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   const {
@@ -142,13 +144,16 @@ export function LogExpensePage() {
   const locate = async () => {
     setLocating(true)
     setLocationError('')
+    setIosLocationHelp(false)
     try {
       const c = await getLocation()
       setCoords(c)
       return c
-    } catch {
+    } catch (err) {
       setCoords(null)
       setLocationError(LOCATION_REQUIRED)
+      // iPhone: a denied prompt is not asked again; the switch lives in the Settings app.
+      setIosLocationHelp(isIosSafari() && (err as GeolocationPositionError | null)?.code === 1)
       return null
     } finally {
       setLocating(false)
@@ -382,6 +387,12 @@ export function LogExpensePage() {
             {locationError && (
               <p role="alert" className="text-[12.5px] font-medium text-danger-ink">
                 {locationError}
+              </p>
+            )}
+            {iosLocationHelp && (
+              <p className="text-[12.5px] text-muted">
+                On iPhone: open Settings › Privacy &amp; Security › Location Services, turn it on, then set Safari
+                Websites to While Using. Come back and take the photo again.
               </p>
             )}
           </div>

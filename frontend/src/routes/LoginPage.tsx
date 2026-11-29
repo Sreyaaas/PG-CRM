@@ -14,6 +14,7 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { getSelectedMembership } from '@/features/auth/session'
 import { useHealthQuery } from '@/features/health/useHealthQuery'
 import { AuthLayout } from './AuthLayout'
+import { normalizeIndianMobile, PHONE_INPUT_MAX_LENGTH } from '@/lib/phone'
 
 const loginSchema = z.object({
   phone: z
@@ -23,6 +24,10 @@ const loginSchema = z.object({
 })
 
 type LoginFormValues = z.infer<typeof loginSchema>
+
+/** One-tap demo sign-in with the seed accounts: local development, or a demo deploy with VITE_DEMO_LOGIN=true.
+ * Never on a real deployment, where those accounts don't exist and the buttons would only confuse people. */
+const SHOW_DEMO_LOGIN = import.meta.env.DEV || import.meta.env.VITE_DEMO_LOGIN === 'true'
 
 export function LoginPage() {
   const { session, membership, loginWithToken } = useAuth()
@@ -112,11 +117,11 @@ export function LoginPage() {
             inputMode="numeric"
             autoComplete="tel-national"
             enterKeyHint="next"
-            maxLength={10}
+            maxLength={PHONE_INPUT_MAX_LENGTH}
             placeholder="9876543210"
             aria-invalid={errors.phone ? true : undefined}
             className="tabular-nums"
-            {...register('phone')}
+            {...register('phone', { setValueAs: normalizeIndianMobile })}
           />
         </Field>
 
@@ -136,8 +141,9 @@ export function LoginPage() {
         </Button>
       </form>
 
-      <div className="mt-6 border-t border-line pt-4">
-        <p className="mb-2.5 text-center text-[12px] font-medium text-muted">Quick Access</p>
+      {SHOW_DEMO_LOGIN && (
+        <div className="mt-6 border-t border-line pt-4">
+          <p className="mb-2.5 text-center text-[12px] font-medium text-muted">Quick Access</p>
         <div className="grid grid-cols-2 gap-2">
           <Button
             type="button"
@@ -158,7 +164,8 @@ export function LoginPage() {
             Caretaker
           </Button>
         </div>
-      </div>
+        </div>
+      )}
     </AuthLayout>
   )
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import QRCode from 'qrcode'
-import { Check, Copy, Printer, Smartphone } from 'lucide-react'
+import { Check, Copy, Printer, Share2, Smartphone } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { DateText } from '@/components/DateText'
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardBody } from '@/components/ui/card'
 import { BrandMark, LoadingRows, Notice } from '@/components/ui/misc'
 import { usePublicDocumentQuery, type PublicDocument } from './api'
+import { canShare, share } from '@/lib/share'
 
 type Receipt = Extract<PublicDocument, { type: 'payment_receipt' }>
 type Invoice = Extract<PublicDocument, { type: 'invoice' }>
@@ -148,6 +149,17 @@ function Sheet({
       </Card>
       {footer}
       <div className="flex flex-col gap-3 print:hidden">
+        {canShare() && (
+          <Button
+            type="button"
+            variant="brand"
+            block
+            onClick={() => void share({ title: `${title} · ${property}`, url: window.location.href })}
+          >
+            <Share2 aria-hidden="true" />
+            Share
+          </Button>
+        )}
         <Button type="button" variant="secondary" block onClick={() => window.print()}>
           <Printer aria-hidden="true" />
           Download / Print

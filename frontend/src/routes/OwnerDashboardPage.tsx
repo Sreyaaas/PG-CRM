@@ -43,6 +43,9 @@ import {
 } from '@/features/home/parts'
 import { daysUntilIST, greeting, useBoards } from '@/features/home/useBoards'
 import { usePropertiesQuery } from '@/features/properties/api'
+import { isHomeReport, useHomeQuery } from '@/features/home/api'
+import { SetupChecklist } from '@/features/home/SetupChecklist'
+import { TodayAtDeskCard } from '@/features/home/TodayAtDeskCard'
 
 export function OwnerDashboardPage({
   section = 'Today',
@@ -67,6 +70,8 @@ export function OwnerDashboardPage({
   const [decidingId, setDecidingId] = useState<string | null>(null)
 
   const isHome = section === 'Today'
+  const homeQuery = useHomeQuery()
+  const home = isHomeReport(homeQuery.data) ? homeQuery.data : null
 
   const [periodKind, setPeriodKind] = useState<PeriodKind>('this')
   const [custom, setCustom] = useState(() => monthPeriod('this'))
@@ -141,6 +146,12 @@ export function OwnerDashboardPage({
         }
       />
 
+      {isHome && home?.setup && <SetupChecklist steps={home.setup} firstPropertyId={properties[0]?.id} />}
+
+      {isHome && !loading && (
+        <TodayAtDeskCard beds={boards.flatMap((b) => b.beds)} base="/owner" showProperty={properties.length > 1} />
+      )}
+
       {isHome && (
         <section aria-label="Money" className="flex flex-col gap-3">
           <PeriodSwitcher
@@ -177,7 +188,7 @@ export function OwnerDashboardPage({
             <Link to="/owner/beds">Bed board</Link>
           </Button>
           <Button asChild size="sm" variant="secondary">
-            <Link to="/owner/money/dues">Dues &amp; rent</Link>
+            <Link to="/owner/money">Dues &amp; rent</Link>
           </Button>
           <Button asChild size="sm" variant="secondary">
             <Link to="/owner/check-ins">Check-ins</Link>
@@ -190,7 +201,7 @@ export function OwnerDashboardPage({
 
       {isHome && (
         <section aria-label="Summary">
-          <Card className="flex flex-col gap-4 border-brand/30 bg-gradient-to-br from-brand/12 via-surface to-surface p-4 sm:p-5">
+          <Card className="flex flex-col gap-4 border-[color-mix(in_oklab,var(--brand)_35%,var(--line))] bg-[color-mix(in_oklab,var(--brand)_7%,var(--surface))] p-4 sm:p-5">
             <div className="flex items-end justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[13px] font-semibold uppercase tracking-wide text-brand-ink">Beds filled</p>
@@ -212,30 +223,32 @@ export function OwnerDashboardPage({
             </div>
             <div className="h-2.5 overflow-hidden rounded-full bg-surface-3" aria-hidden="true">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-brand to-amber-500 transition-all"
+                className="h-full rounded-full bg-brand transition-[width] duration-500"
                 style={{ width: `${filledPct}%` }}
               />
             </div>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               <Link
-                to="/owner/beds"
+                to="/owner/beds?status=vacant"
                 className="flex flex-col gap-0.5 rounded-control border border-line bg-surface/90 px-3 py-2.5 transition-colors hover:border-line-strong hover:bg-surface-2"
               >
                 <span className="text-[12px] font-medium text-muted">Vacant beds</span>
                 <span className="text-[18px] font-bold text-success-ink tabular-nums">{bedTotals.vacant}</span>
               </Link>
               <Link
-                to="/owner/beds"
+                to="/owner/beds?status=on_notice"
                 className="flex flex-col gap-0.5 rounded-control border border-line bg-surface/90 px-3 py-2.5 transition-colors hover:border-line-strong hover:bg-surface-2"
               >
                 <span className="text-[12px] font-medium text-muted">On notice</span>
                 <span className="text-[18px] font-bold text-warning-ink tabular-nums">{bedTotals.onNotice}</span>
               </Link>
               <Link
-                to="/owner/money/dues"
+                to={home && home.overdue_count > 0 ? '/owner/money?filter=overdue' : '/owner/money'}
                 className="flex flex-col gap-0.5 rounded-control border border-line bg-surface/90 px-3 py-2.5 transition-colors hover:border-line-strong hover:bg-surface-2"
               >
-                <span className="text-[12px] font-medium text-muted">Pending dues</span>
+                <span className="text-[12px] font-medium text-muted">
+                  {home && home.overdue_count > 0 ? `Pending dues · ${home.overdue_count} overdue` : 'Pending dues'}
+                </span>
                 <span className="text-[18px] font-bold text-danger-ink tabular-nums">
                   {duesTotal != null ? <Money paise={duesTotal} /> : '—'}
                 </span>

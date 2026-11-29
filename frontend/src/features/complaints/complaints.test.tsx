@@ -57,6 +57,7 @@ function mockApi(initial: Complaint[]) {
     const req = input as Request
     const url = new URL(req.url)
     if (url.pathname.endsWith('/properties')) return json([PROPERTY])
+    if (url.pathname === '/api/v1/bed-board') return json({ properties: [{ id: PROPERTY.id, name: PROPERTY.name, rooms: BOARD.rooms }] })
     if (url.pathname.endsWith('/bed-board')) return json(BOARD)
     if (url.pathname.endsWith('/complaints') && req.method === 'GET') return json(list)
     if (url.pathname.endsWith('/complaints') && req.method === 'POST') {

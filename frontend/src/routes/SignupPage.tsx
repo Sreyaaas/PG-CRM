@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Notice } from '@/components/ui/misc'
 import { useAuth } from '@/features/auth/AuthContext'
 import { AuthLayout } from './AuthLayout'
+import { normalizeIndianMobile, PHONE_INPUT_MAX_LENGTH } from '@/lib/phone'
 
 const signupSchema = z.object({
   phone: z
@@ -121,11 +122,11 @@ export function SignupPage() {
             inputMode="numeric"
             autoComplete="tel-national"
             enterKeyHint="next"
-            maxLength={10}
+            maxLength={PHONE_INPUT_MAX_LENGTH}
             placeholder="9876543210"
             aria-invalid={errors.phone ? true : undefined}
             className="tabular-nums"
-            {...register('phone')}
+            {...register('phone', { setValueAs: normalizeIndianMobile })}
           />
         </Field>
 

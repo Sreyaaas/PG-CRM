@@ -17,20 +17,64 @@ export interface AuthSession {
   orgId: string | null
 }
 
-function getStorage(): Storage | null {
-  return typeof window !== 'undefined' ? window.localStorage : null
+/**
+ * localStorage, or a stand-in that never throws: Safari private mode, blocked site data and full storage can
+ * make every access throw, which used to crash sign-in. Writes then only last for this visit.
+ */
+function getStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null {
+  if (typeof window === 'undefined') return null
+  return {
+    getItem: (k) => {
+      try {
+        return window.localStorage.getItem(k)
+      } catch {
+        return memory.get(k) ?? null
+      }
+    },
+    setItem: (k, v) => {
+      memory.set(k, v)
+      try {
+        window.localStorage.setItem(k, v)
+      } catch {
+        // kept in memory only
+      }
+    },
+    removeItem: (k) => {
+      memory.delete(k)
+      try {
+        window.localStorage.removeItem(k)
+      } catch {
+        // nothing stored
+      }
+    },
+  }
 }
+const memory = new Map<string, string>()
 
 export function getStoredToken(): string | null {
   return getStorage()?.getItem(TOKEN_STORAGE_KEY) ?? null
+}
+
+export function getStoredRefreshToken(): string | null {
+  return getStorage()?.getItem(REFRESH_TOKEN_STORAGE_KEY) ?? null
+}
+
+export function getStoredExpiresAt(): number | null {
+  const raw = getStorage()?.getItem(EXPIRES_AT_STORAGE_KEY)
+  const n = raw ? Number.parseInt(raw, 10) : NaN
+  return Number.isFinite(n) ? n : null
 }
 
 export function getStoredOrgId(): string | null {
   return getStorage()?.getItem(ORG_STORAGE_KEY) ?? null
 }
 
+function membershipsOf(me: Me | null | undefined): Membership[] {
+  return Array.isArray(me?.memberships) ? me.memberships : []
+}
+
 export function resolveSelectedOrgId(me: Me, preferredOrgId: string | null): string | null {
-  const memberships = Array.isArray(me?.memberships) ? me.memberships : []
+  const memberships = membershipsOf(me)
   if (memberships.length === 1) {
     return memberships[0].org_id
   }
@@ -50,6 +94,7 @@ export function loadSession(): AuthSession | null {
 
   try {
     const me = JSON.parse(meRaw) as Me
+    if (!me || typeof me !== 'object') throw new Error('corrupt session')
     const expiresRaw = storage.getItem(EXPIRES_AT_STORAGE_KEY)
     const expiresAt = expiresRaw ? Number.parseInt(expiresRaw, 10) : null
     const orgId = resolveSelectedOrgId(me, storage.getItem(ORG_STORAGE_KEY))
@@ -121,5 +166,5 @@ export function clearStoredSession(): void {
 
 export function getSelectedMembership(session: AuthSession | null): Membership | null {
   if (!session || !session.orgId) return null
-  return session.me.memberships.find((m) => m.org_id === session.orgId) ?? null
+  return membershipsOf(session.me).find((m) => m.org_id === session.orgId) ?? null
 }

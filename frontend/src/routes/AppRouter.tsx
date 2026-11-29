@@ -21,6 +21,7 @@ import { BedBoardPage } from '@/features/beds/BedBoardPage'
 import { ResidentDetailPage } from '@/features/residents/ResidentDetailPage'
 import { ReconcilePage } from '@/features/reconciliation/ReconcilePage'
 import { MyCashPage } from '@/features/cash/MyCashPage'
+import { DayClosePage } from '@/features/cash/DayClosePage'
 import { OwnerCaretakerCashPage, OwnerCashPage } from '@/features/cash/OwnerCashPage'
 import { ReceiptPage } from '@/features/receipt/ReceiptPage'
 import { ComplaintsPage } from '@/features/complaints/ComplaintsPage'
@@ -86,6 +87,7 @@ export function AppRouter() {
         <Route path="expenses" element={<ExpensesPage />} />
         <Route path="expenses/new" element={<LogExpensePage />} />
         <Route path="cash" element={<MyCashPage />} />
+        <Route path="day-close" element={<DayClosePage />} />
         <Route path="more" element={<CaretakerMorePage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>

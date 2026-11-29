@@ -75,7 +75,7 @@ describe('Marigold design system', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Quick actions' }))
     const sheet = screen.getByRole('dialog', { name: 'Quick actions' })
-    expect(within(sheet).getByRole('link', { name: /Log payment/ })).toHaveAttribute('href', '/caretaker/payments')
+    expect(within(sheet).getByRole('link', { name: /Log payment/ })).toHaveAttribute('href', '/caretaker/payments?collect=1')
     expect(within(sheet).getByRole('link', { name: /Log expense/ })).toHaveAttribute('href', '/caretaker/expenses')
     expect(within(sheet).getByRole('link', { name: /Approve check-in/ })).toHaveAttribute('href', '/caretaker/check-ins')
 

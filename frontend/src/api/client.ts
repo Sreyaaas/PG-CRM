@@ -1,11 +1,18 @@
 import createClient, { type Middleware } from 'openapi-fetch'
 import type { paths } from './schema'
+import { accessTokenExpiringSoon, configureRefresh, refreshAccessToken } from '@/features/auth/refresh'
 
 export const API_URL: string =
   import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
 
 export const API_ROOT_URL: string = API_URL.replace(/\/api\/v1\/?$/, '')
 
+configureRefresh({ url: `${API_ROOT_URL}/api/v1/auth/refresh` })
+
+/** Calls that must never trigger a token refresh (they create or end the session themselves). */
+function isSessionCall(url: string): boolean {
+  return /\/auth\/(login|signup|refresh|logout)(\?|$)/.test(url)
+}
 export class ApiError extends Error {
   status: number
   code: string
@@ -29,54 +36,6 @@ export interface ApiEventHandlers {
 }
 
 const TOKEN_STORAGE_KEY = 'pgcrm_access_token'
-const REFRESH_TOKEN_STORAGE_KEY = 'pgcrm_refresh_token'
-
-let refreshPromise: Promise<string | null> | null = null
-
-async function refreshAccessToken(
-  fetchImpl: typeof globalThis.fetch,
-  refreshUrl: string,
-): Promise<string | null> {
-  if (typeof window === 'undefined') return null
-  const refreshToken = window.localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY)
-  if (!refreshToken) return null
-
-  if (!refreshPromise) {
-    refreshPromise = (async () => {
-      try {
-        const res = await fetchImpl(refreshUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ refresh_token: refreshToken }),
-        })
-        if (!res.ok) return null
-        const data = (await res.json()) as {
-          access_token?: string
-          refresh_token?: string
-          expires_in?: number
-        }
-        if (!data.access_token) return null
-        window.localStorage.setItem(TOKEN_STORAGE_KEY, data.access_token)
-        if (data.refresh_token) {
-          window.localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, data.refresh_token)
-        }
-        if (typeof data.expires_in === 'number') {
-          window.localStorage.setItem(
-            'pgcrm_expires_at',
-            String(Date.now() + data.expires_in * 1000),
-          )
-        }
-        return data.access_token
-      } catch {
-        return null
-      } finally {
-        refreshPromise = null
-      }
-    })()
-  }
-
-  return refreshPromise
-}
 const ORG_STORAGE_KEY = 'pgcrm_org_id'
 
 let authStateGetter: AuthStateGetter = {
@@ -128,9 +87,18 @@ export function createApiClient(options: CreateApiClientOptions = {}) {
     },
   })
 
+  // A copy of each request (body included) so it can be sent once more after a token refresh.
+  const retryCopies = new WeakMap<Request, Request>()
+  const fetchImpl = (req: Request) => (options.fetch ?? globalThis.fetch)(req)
+
   const middleware: Middleware = {
     async onRequest({ request }) {
-      const token = getToken()
+      let token = getToken()
+      // Refresh shortly before the 15-minute access token runs out, instead of failing with a 401.
+      if (token && !isSessionCall(request.url) && accessTokenExpiringSoon()) {
+        const r = await refreshAccessToken(token)
+        if (r.kind === 'ok') token = r.token
+      }
       if (token) {
         request.headers.set('Authorization', `Bearer ${token}`)
       }
@@ -140,9 +108,26 @@ export function createApiClient(options: CreateApiClientOptions = {}) {
         request.headers.set('X-Org-Id', orgId)
       }
 
+      if (!isSessionCall(request.url)) retryCopies.set(request, request.clone())
       return request
     },
-    async onResponse({ request, response }) {
+    async onResponse({ request, response: original }) {
+      let response = original
+      let signedOut = false
+      if (response.status === 401 && !isSessionCall(request.url)) {
+        const used = request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? null
+        const r = await refreshAccessToken(used)
+        const copy = retryCopies.get(request)
+        if (r.kind === 'ok' && copy) {
+          copy.headers.set('Authorization', `Bearer ${r.token}`)
+          response = await fetchImpl(copy)
+          signedOut = response.status === 401
+        } else {
+          // 'offline': keep the session; the call fails and the offline queue (or the user) retries later.
+          signedOut = r.kind === 'signed_out'
+        }
+      }
+      retryCopies.delete(request)
       if (!response.ok) {
         let code = 'http_error'
         let message = response.statusText || `Request failed with status ${response.status}`
@@ -161,23 +146,7 @@ export function createApiClient(options: CreateApiClientOptions = {}) {
           // Non-JSON error body; keep fallback code and message
         }
 
-        const isPublicAuthCall =
-          request.url.includes('/auth/login') ||
-          request.url.includes('/auth/signup') ||
-          request.url.includes('/auth/refresh')
-
-        if (response.status === 401 && !isPublicAuthCall) {
-          const fetchImpl = options.fetch ?? globalThis.fetch
-          const refreshUrl = new URL('/api/v1/auth/refresh', request.url).toString()
-          const newToken = await refreshAccessToken(fetchImpl, refreshUrl)
-          if (newToken) {
-            const retried = request.clone()
-            retried.headers.set('Authorization', `Bearer ${newToken}`)
-            const retryRes = await fetchImpl(retried)
-            if (retryRes.ok) {
-              return retryRes
-            }
-          }
+        if (response.status === 401 && signedOut) {
           const handler = options.onUnauthorized ?? apiEventHandlers.onUnauthorized
           handler?.()
         } else if (response.status === 403) {

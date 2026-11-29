@@ -188,3 +188,29 @@ export function useCorrectStayMutation(residentId: string | undefined) {
     onSuccess: invalidate,
   })
 }
+
+export type ResidentListRow = components['schemas']['ResidentListRow']
+export type ResidentListStatus = 'current' | 'on_notice' | 'moved_out' | 'all'
+
+export function residentsListKey(orgId: string, status: ResidentListStatus, q = '') {
+  return ['residents-list', orgId, status, q] as const
+}
+
+/** GET /residents: one request for the whole list (RLS scopes caretakers to their buildings). */
+export function useResidentsList(status: ResidentListStatus = 'current', q = '', enabled = true) {
+  const orgId = useOrgId()
+  const term = q.trim()
+  return useQuery({
+    queryKey: residentsListKey(orgId, status, term),
+    enabled: Boolean(orgId) && enabled,
+    refetchOnWindowFocus: true,
+    retry: false,
+    placeholderData: (prev) => prev,
+    queryFn: async () => {
+      const { data } = await apiClient.GET('/api/v1/residents', {
+        params: { query: { status, ...(term ? { q: term } : {}), limit: 500 }, header: { 'x-org-id': orgId } },
+      })
+      return data ?? []
+    },
+  })
+}

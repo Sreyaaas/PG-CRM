@@ -3,6 +3,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 export type ThemeChoice = 'system' | 'light' | 'dark'
 export type DensityChoice = 'comfortable' | 'compact'
 export type RadiusChoice = 'soft' | 'sharp'
+export type TextSizeChoice = 'normal' | 'large'
 export type PaletteChoice = 'marigold' | 'neem' | 'lagoon' | 'terracotta' | 'ocean'
 
 /** Accent palettes. `brand` is shown as the swatch; the colours themselves live in index.css. */
@@ -19,19 +20,32 @@ export interface AppearancePrefs {
   density: DensityChoice
   radius: RadiusChoice
   palette: PaletteChoice
+  textSize: TextSizeChoice
 }
 
 export const THEME_STORAGE_KEY = 'pgcrm_theme'
 export const DENSITY_STORAGE_KEY = 'pgcrm_density'
 export const RADIUS_STORAGE_KEY = 'pgcrm_radius'
 export const PALETTE_STORAGE_KEY = 'pgcrm_palette'
+export const TEXT_SIZE_STORAGE_KEY = 'pgcrm_text_size'
 
 function getStorage(): Storage | null {
-  return typeof window !== 'undefined' ? window.localStorage : null
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null
+  } catch {
+    return null // storage blocked: defaults for this visit
+  }
 }
 
 function readChoice<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
-  const raw = getStorage()?.getItem(key)
+  let raw: string | null | undefined
+  try {
+    raw = getStorage()?.getItem(key)
+  } catch {
+    // Safari private mode / blocked site data throw here. This runs before the first render, so a throw used to
+    // leave a blank screen.
+    raw = null
+  }
   return raw && (allowed as readonly string[]).includes(raw) ? (raw as T) : fallback
 }
 
@@ -41,6 +55,7 @@ export function loadAppearance(): AppearancePrefs {
     density: readChoice(DENSITY_STORAGE_KEY, ['comfortable', 'compact'], 'comfortable'),
     radius: readChoice(RADIUS_STORAGE_KEY, ['soft', 'sharp'], 'soft'),
     palette: readChoice(PALETTE_STORAGE_KEY, ['marigold', 'neem', 'lagoon', 'terracotta', 'ocean'], 'marigold'),
+    textSize: readChoice(TEXT_SIZE_STORAGE_KEY, ['normal', 'large'], 'normal'),
   }
 }
 
@@ -58,6 +73,8 @@ export function applyAppearance(prefs: AppearancePrefs): void {
   root.dataset.radius = prefs.radius
   if (prefs.palette === 'marigold') delete root.dataset.palette
   else root.dataset.palette = prefs.palette
+  if (prefs.textSize === 'large') root.dataset.text = 'large'
+  else delete root.dataset.text
 }
 
 /** The theme actually showing: an explicit choice, or the phone's setting when on 'system'. */
@@ -91,6 +108,7 @@ const STORAGE_KEYS: Record<keyof AppearancePrefs, string> = {
   density: DENSITY_STORAGE_KEY,
   radius: RADIUS_STORAGE_KEY,
   palette: PALETTE_STORAGE_KEY,
+  textSize: TEXT_SIZE_STORAGE_KEY,
 }
 
 export function setAppearance<K extends keyof AppearancePrefs>(key: K, value: AppearancePrefs[K]): void {

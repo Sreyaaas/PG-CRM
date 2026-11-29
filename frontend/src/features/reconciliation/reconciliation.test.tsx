@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { File as NodeFile } from 'node:buffer'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ToastProvider } from '@/components/Toast'
 import { AuthProvider } from '@/features/auth/AuthContext'
 import { ORG_STORAGE_KEY, TOKEN_STORAGE_KEY } from '@/features/auth/session'
@@ -130,6 +131,18 @@ async function uploadCsv() {
   fireEvent.change(await screen.findByLabelText('Statement CSV'), { target: { files: [file] } })
   fireEvent.click(screen.getByRole('button', { name: /upload and reconcile/i }))
 }
+
+// jsdom's File / FormData can't go through Node's fetch: a multipart body with a jsdom File never finishes (no
+// Blob.stream()), or the file arrives as the text "[object Blob]". Browsers send the real file; these tests use
+// Node's own File and FormData so the request is built and read the way a browser does it.
+const jsdomGlobals = { File: globalThis.File, FormData: globalThis.FormData }
+beforeAll(async () => {
+  const nativeFormData = (await new Response(new URLSearchParams('a=b')).formData()).constructor
+  Object.assign(globalThis, { File: NodeFile, FormData: nativeFormData })
+})
+afterAll(() => {
+  Object.assign(globalThis, jsdomGlobals)
+})
 
 describe('CSV upload and reconciliation results', () => {
   beforeEach(() => {

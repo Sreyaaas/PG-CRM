@@ -1,13 +1,19 @@
 import { BedDouble, Contact, HandCoins, MessageSquareWarning, Building2, CheckCircle2, Home, IndianRupee, Menu, Receipt, Sun, UserCheck, UserPlus, Users } from 'lucide-react'
 import type { QuickAction, ShellNavItem } from './ShellParts'
 
-/* Caretaker: Home · Check-ins · [+] · Payments · More */
+/* Caretaker: Home · People · [+] · Dues · More (the sidebar lists every section) */
 export const CARETAKER_NAV = {
   home: { label: 'Home', to: '/caretaker', icon: <Home /> },
   beds: { label: 'Bed board', to: '/caretaker/beds', icon: <BedDouble /> },
   residents: { label: 'Residents', to: '/caretaker/residents', icon: <Contact /> },
   checkIns: { label: 'Check-ins', to: '/caretaker/check-ins', icon: <UserCheck /> },
-  payments: { label: 'Payments', to: '/caretaker/payments', icon: <IndianRupee /> },
+  people: {
+    label: 'People',
+    to: '/caretaker/residents',
+    icon: <Users />,
+    alsoActiveFor: ['/caretaker/beds'],
+  },
+  payments: { label: 'Dues', to: '/caretaker/payments', icon: <IndianRupee /> },
   expenses: { label: 'Expenses', to: '/caretaker/expenses', icon: <Receipt /> },
   complaints: { label: 'Complaints', to: '/caretaker/complaints', icon: <MessageSquareWarning /> },
   cash: { label: 'My cash', to: '/caretaker/cash', icon: <HandCoins /> },
@@ -20,13 +26,14 @@ export const CARETAKER_NAV = {
 } satisfies Record<string, ShellNavItem>
 
 export const CARETAKER_QUICK_ACTIONS: QuickAction[] = [
-  { label: 'Log payment', hint: 'Cash or UPI from a resident', to: '/caretaker/payments', icon: <IndianRupee /> },
+  { label: 'Log payment', hint: 'Cash or UPI from a resident', to: '/caretaker/payments?collect=1', icon: <IndianRupee /> },
   { label: 'Log complaint', hint: 'Wi-Fi, water, AC, cleaning, food', to: '/caretaker/complaints?new=1', icon: <MessageSquareWarning /> },
   { label: 'Log expense', hint: 'With a bill photo, or flag a no-bill spend', to: '/caretaker/expenses', icon: <Receipt /> },
   { label: 'Approve check-in', hint: 'Residents waiting at the desk', to: '/caretaker/check-ins', icon: <UserCheck /> },
+  { label: 'Close the day', hint: "Today's collections and the cash to hand over", to: '/caretaker/day-close', icon: <HandCoins /> },
 ]
 
-/* Owner: Today · Approvals · [+] · Properties · More (the sidebar adds Bed board, Money and Staff) */
+/* Owner: Today · Money · [+] · Properties · More (the sidebar lists every section) */
 export const OWNER_NAV = {
   today: { label: 'Today', to: '/owner', icon: <Sun /> },
   beds: { label: 'Bed board', to: '/owner/beds', icon: <BedDouble /> },

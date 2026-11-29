@@ -17,6 +17,7 @@ import { PendingCheckinsCard, RentToCollectCard } from '@/features/home/Caretake
 import type { BoardRoom } from '@/features/rooms/api'
 import { OpenComplaintsCard } from '@/features/complaints/OpenComplaintsCard'
 import { DateLine, DaysLeftBadge, QuietEmptySection } from '@/features/home/parts'
+import { TodayAtDeskCard } from '@/features/home/TodayAtDeskCard'
 import { addCounts, greeting, useBoards, type BoardBedWithRoom } from '@/features/home/useBoards'
 import { usePropertiesQuery } from '@/features/properties/api'
 import { cn } from '@/lib/utils'
@@ -160,7 +161,10 @@ export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
         {(Array.isArray(duesQuery.data) || duesQuery.isLoading || typeof cashQuery.data?.in_hand_paise === 'number' || cashQuery.isLoading) && (
           <div className="grid grid-cols-2 gap-3">
             {(duesQuery.isLoading || Array.isArray(duesQuery.data)) && (
-              <Link to="/caretaker/payments" className="rounded-card active:opacity-80">
+              <Link
+                to={duesOverdue > 0 ? '/caretaker/payments?filter=overdue' : '/caretaker/payments'}
+                className="rounded-card active:opacity-80"
+              >
                 <Card className="flex h-full flex-col gap-1 p-4">
                   <span className="text-[13px] font-medium text-muted">To collect</span>
                   {duesQuery.isLoading ? (
@@ -177,7 +181,7 @@ export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
               </Link>
             )}
             {(cashQuery.isLoading || typeof cashQuery.data?.in_hand_paise === 'number') && (
-              <Link to="/caretaker/cash" className="rounded-card active:opacity-80">
+              <Link to="/caretaker/day-close" className="rounded-card active:opacity-80">
                 <Card className="flex h-full flex-col gap-1 p-4">
                   <span className="text-[13px] font-medium text-muted">Cash in hand</span>
                   {cashQuery.isLoading ? (
@@ -189,7 +193,7 @@ export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
                     />
                   )}
                   <span className="text-[12.5px] text-muted">
-                    {(cashQuery.data?.in_hand_paise ?? 0) > 0 ? 'To hand over' : 'Nothing to hand over'}
+                    {(cashQuery.data?.in_hand_paise ?? 0) > 0 ? 'To hand over · Close the day' : 'Nothing to hand over'}
                   </span>
                 </Card>
               </Link>
@@ -197,8 +201,8 @@ export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
           </div>
         )}
 
-        <Link to="/caretaker/beds" className="rounded-card active:opacity-80">
-          <Card className="flex flex-col gap-2.5 p-4">
+        <Card className="flex flex-col gap-2.5 p-4">
+          <Link to="/caretaker/beds" className="-m-1 flex flex-col gap-2.5 rounded-control p-1 active:opacity-80">
             <div className="flex items-end justify-between gap-3">
               <div>
                 <span className="text-[13px] font-medium text-muted">Beds filled</span>
@@ -224,15 +228,28 @@ export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
                 style={{ width: `${totals.total > 0 ? (occupiedIncludingNotice / totals.total) * 100 : 0}%` }}
               />
             </div>
-            <p className="text-[13.5px] text-muted">
+          </Link>
+          <div className="flex flex-wrap gap-2 text-[13.5px]">
+            <Link
+              to="/caretaker/beds?status=vacant"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3 text-muted hover:border-line-strong hover:text-ink"
+            >
               <span className={totals.vacant > 0 ? 'font-semibold text-success-ink' : 'font-semibold text-ink'}>
                 {totals.vacant}
-              </span>{' '}
-              vacant · <span className="font-semibold text-ink">{totals.onNotice}</span> on notice
-            </p>
-          </Card>
-        </Link>
+              </span>
+              vacant
+            </Link>
+            <Link
+              to="/caretaker/beds?status=on_notice"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3 text-muted hover:border-line-strong hover:text-ink"
+            >
+              <span className="font-semibold text-ink">{totals.onNotice}</span> on notice
+            </Link>
+          </div>
+        </Card>
       </section>
+
+      {!loading && <TodayAtDeskCard beds={beds} base="/caretaker" showProperty={showPropertyInMeta} />}
 
       {propertiesQuery.data && properties.length === 0 && (
         <Card>

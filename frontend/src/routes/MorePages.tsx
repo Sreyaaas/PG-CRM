@@ -39,10 +39,10 @@ export function OwnerMorePage() {
       <PageHeader title="More" description={membership?.organization_name} />
       <MoreList
         links={[
+          OWNER_NAV.approvals,
+          { label: 'Residents', to: '/owner/residents', icon: <Contact /> },
           OWNER_NAV.beds,
           OWNER_NAV.staff,
-          OWNER_NAV.money,
-          { label: 'Residents', to: '/owner/residents', icon: <Contact /> },
           { label: 'Complaints', to: '/owner/complaints', icon: <MessageSquareWarning /> },
           { label: 'Expenses', to: '/owner/expenses', icon: <Receipt /> },
           { label: 'Match bank payments', to: '/owner/money/reconcile', icon: <FileCheck2 /> },
@@ -61,10 +61,10 @@ export function CaretakerMorePage() {
       <PageHeader title="More" description={<>{membership?.organization_name} · Caretaker</>} />
       <MoreList
         links={[
-          CARETAKER_NAV.beds,
+          CARETAKER_NAV.checkIns,
           CARETAKER_NAV.expenses,
-          { label: 'Residents', to: '/caretaker/residents', icon: <Contact /> },
           { label: 'Complaints', to: '/caretaker/complaints', icon: <MessageSquareWarning /> },
+          { label: 'Close the day', to: '/caretaker/day-close', icon: <HandCoins /> },
           { label: 'My cash', to: '/caretaker/cash', icon: <HandCoins /> },
           { label: 'Settings', to: '/caretaker/settings', icon: <Settings /> },
         ]}

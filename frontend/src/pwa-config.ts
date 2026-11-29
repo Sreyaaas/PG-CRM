@@ -1,17 +1,29 @@
 import type { VitePWAOptions } from 'vite-plugin-pwa'
 
 export const pwaOptions: Partial<VitePWAOptions> = {
-  // 'prompt': a new version waits until the user taps "Reload to update" (FE-51), so a half-filled form is never wiped.
+  // 'autoUpdate' (not FE-51's 'prompt'): a stale shell after a deploy showed a blank screen. UpdatePromptContainer
+  // also checks for a new version whenever the app returns to the foreground (iOS rarely checks on its own).
   registerType: 'autoUpdate',
-  includeAssets: ['pwa-192x192.png', 'pwa-512x512.png', 'apple-touch-icon.png', 'favicon.svg'],
+  includeAssets: ['pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'apple-touch-icon.png', 'favicon.svg'],
   manifest: {
     name: 'NivasOS',
     short_name: 'NivasOS',
     description: 'Operating system for multi-building PG owners',
     theme_color: '#faf7f0',
     background_color: '#faf7f0',
+    id: '/',
+    scope: '/',
     display: 'standalone',
+    orientation: 'portrait',
     start_url: '/',
+    categories: ['business', 'productivity'],
+    // Long-press the home-screen icon (Android). Each opens the action directly; RoleRedirect sends owners and
+    // caretakers to their own shell.
+    shortcuts: [
+      { name: 'Log payment', short_name: 'Payment', url: '/caretaker/payments?collect=1' },
+      { name: 'Approve check-in', short_name: 'Check-in', url: '/caretaker/check-ins' },
+      { name: 'Log expense', short_name: 'Expense', url: '/caretaker/expenses/new' },
+    ],
     icons: [
       {
         src: '/pwa-192x192.png',
@@ -23,6 +35,13 @@ export const pwaOptions: Partial<VitePWAOptions> = {
         sizes: '512x512',
         type: 'image/png',
       },
+      {
+        // Android adaptive icon: full bleed, mark inside the safe zone (tools/generate_icons.py).
+        src: '/pwa-maskable-512x512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable',
+      },
     ],
   },
   workbox: {
@@ -30,6 +49,8 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     skipWaiting: true,
     clientsClaim: true,
     globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+    // iPhone launch images: only read by iOS when the app is added to the Home Screen; ~0.5 MB, so not precached.
+    globIgnores: ['**/splash/**'],
     navigateFallbackDenylist: [/^\/api\//, /^\/health$/],
     runtimeCaching: [
       {

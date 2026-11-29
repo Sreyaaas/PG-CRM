@@ -68,10 +68,10 @@ export function BulkRoomsForm({ propertyId }: { propertyId: string }) {
         })
         created += 1
       }
-      await queryClient.invalidateQueries({ queryKey: ['bed-board', orgId, propertyId] })
+      await queryClient.invalidateQueries({ queryKey: ['bed-board', orgId] })
       showToast(`Created ${created} rooms (${created * sCount} beds)`, 'success')
     } catch (err) {
-      await queryClient.invalidateQueries({ queryKey: ['bed-board', orgId, propertyId] })
+      await queryClient.invalidateQueries({ queryKey: ['bed-board', orgId] })
       showToast(
         err instanceof ApiError ? err.message : `Created ${created} rooms before an error occurred.`,
         'error',

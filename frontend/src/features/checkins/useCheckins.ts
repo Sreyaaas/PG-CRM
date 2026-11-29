@@ -137,7 +137,7 @@ export function useApproveCheckin(requestId: string, propertyId: string | undefi
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['onboarding-requests', orgId] })
       if (propertyId) {
-        void queryClient.invalidateQueries({ queryKey: ['bed-board', orgId, propertyId] })
+        void queryClient.invalidateQueries({ queryKey: ['bed-board', orgId] })
       }
       void queryClient.invalidateQueries({ queryKey: ['properties', orgId] })
     },

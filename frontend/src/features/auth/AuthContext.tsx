@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { configureApiHandlers, configureAuthGetter } from '@/api/client'
+import { API_ROOT_URL, configureApiHandlers, configureAuthGetter } from '@/api/client'
 import { useToast } from '@/components/Toast'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
@@ -12,6 +12,7 @@ import {
   clearStoredSession,
   getSelectedMembership,
   getStoredOrgId,
+  getStoredRefreshToken,
   getStoredToken,
   loadSession,
   resolveSelectedOrgId,
@@ -23,6 +24,21 @@ import {
   type Membership,
   type TokenResponse,
 } from './session'
+import { onTokensRefreshed } from './refresh'
+
+/** Ends the session on the server too (best effort: offline or an unknown token is fine). */
+function revokeRefreshToken(): void {
+  const refreshToken = getStoredRefreshToken()
+  if (!refreshToken) return
+  void fetch(
+    new Request(`${API_ROOT_URL}/api/v1/auth/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+      keepalive: true,
+    }),
+  ).catch(() => {})
+}
 
 interface AuthContextValue {
   session: AuthSession | null
@@ -69,10 +85,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     configureAuthGetter({
-      getToken: () => session?.token ?? getStoredToken(),
+      // Storage first: a silent refresh (this tab or another) replaces the token there.
+      getToken: () => getStoredToken() ?? session?.token ?? null,
       getOrgId: () => session?.orgId ?? getStoredOrgId(),
     })
   }, [session])
+
+  // Keep the signed-in user in sync with each silent token refresh (role or memberships may have changed).
+  useEffect(
+    () =>
+      onTokensRefreshed((res) => {
+        setSession((prev) => {
+          if (!prev) return prev
+          const orgId = resolveSelectedOrgId(res.me, prev.orgId)
+          return { ...prev, token: res.access_token, expiresAt: Date.now() + res.expires_in * 1000, me: res.me, orgId }
+        })
+      }),
+    [],
+  )
 
   useEffect(() => {
     configureApiHandlers({
@@ -112,6 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Logging out wipes the offline cache and the retry queue (FE-51), so warn first if writes are still waiting.
   const discardAndLogout = useCallback(() => {
     setLogoutWarningOpen(false)
+    revokeRefreshToken()
     clearAuthAndCache()
     void discardOfflineData()
     navigate('/login', { replace: true })

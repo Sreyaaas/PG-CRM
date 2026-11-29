@@ -26,20 +26,32 @@ const BOARD = {
     ],
   }],
 }
+// GET /residents rows for the people on BOARD (one request; the page no longer reads bed boards).
+const RESIDENTS = BOARD.rooms.flatMap((room) =>
+  room.beds.map((b) => ({
+    id: b.stay.resident.id, full_name: b.stay.resident.full_name, phone: '9876500000', property_id: 'p1',
+    property_name: 'Sunrise HSR', stay_id: b.stay.id, stay_status: b.status === 'on_notice' ? 'on_notice' : 'active',
+    stay_type: 'monthly', room_label: room.label, bed_label: b.label, rent_paise: b.stay.rent_paise,
+    check_in_date: b.stay.check_in_date, expected_vacate_date: b.stay.expected_vacate_date, outstanding_paise: 0,
+  })),
+)
 const DUES = [{ resident_id: 'res-a', full_name: 'Arjun Menon', phone: '9', bed_label: '102-A', outstanding_paise: 1075000, oldest_due_date: '2026-10-05', days_overdue: 40, whatsapp_url: 'https://wa.me/919?text=x' }]
 
 function json(body: unknown) {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
 }
 
-function renderPage() {
+function renderPage(entry = '/owner/residents') {
   window.localStorage.setItem(TOKEN_STORAGE_KEY, 'jwt')
   window.localStorage.setItem('pgcrm_me', JSON.stringify(ME))
   window.localStorage.setItem(ORG_STORAGE_KEY, 'org-1')
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const path = new URL((input as Request).url).pathname
     if (path.endsWith('/properties')) return json([{ id: 'p1', name: 'Sunrise HSR', is_active: true }])
-    if (path.endsWith('/bed-board')) return json(BOARD)
+    if (path.endsWith('/api/v1/residents')) {
+      const status = new URL((input as Request).url).searchParams.get('status')
+      return json(status === 'moved_out' ? [] : RESIDENTS)
+    }
     if (path.endsWith('/dues')) return json(DUES)
     return json([])
   })
@@ -47,7 +59,7 @@ function renderPage() {
   return render(
     <QueryClientProvider client={qc}>
       <ToastProvider>
-        <MemoryRouter initialEntries={['/owner/residents']}>
+        <MemoryRouter initialEntries={[entry]}>
           <AuthProvider>
             <AppRouter />
           </AuthProvider>
@@ -87,5 +99,17 @@ describe('Residents directory', () => {
     fireEvent.change(screen.getByLabelText('Filter residents by name or bed'), { target: { value: '102-b' } })
     expect(within(list).getAllByRole('listitem')).toHaveLength(1)
     expect(within(list).getByText('Priya Nair')).toBeInTheDocument()
+
+    // Phone digits and room numbers also find people.
+    fireEvent.change(screen.getByLabelText('Filter residents by name or bed'), { target: { value: '98765' } })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+  })
+
+  test('opens pre-filtered from a home-screen link (?filter=overdue)', async () => {
+    window.history.replaceState(null, '', '/')
+    renderPage('/owner/residents?filter=overdue')
+    const list = await screen.findByRole('list', { name: 'Residents' })
+    expect(await within(list).findByText('Arjun Menon')).toBeInTheDocument()
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1)
   })
 })

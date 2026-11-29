@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { CloudOff, Download, RefreshCw, X } from 'lucide-react'
+import { CloudOff, Download, RefreshCw, Share, X } from 'lucide-react'
 import { Money } from '@/components/Money'
 import { Button } from '@/components/ui/button'
 import { Notice } from '@/components/ui/misc'
@@ -165,7 +165,8 @@ export function OfflineStrip() {
 /** Custom install prompt for signed-in staff. Dismissing it is remembered on this device. */
 export function InstallBanner() {
   const { session } = useAuth()
-  const { canInstall, isStandalone, promptInstall } = useInstallPrompt()
+  const { canInstall, isStandalone, isIos, promptInstall } = useInstallPrompt()
+  const [iosSteps, setIosSteps] = useState(false)
   const [dismissed, setDismissed] = useState(() => {
     try {
       return window.localStorage.getItem(INSTALL_DISMISSED_KEY) === '1'
@@ -174,7 +175,9 @@ export function InstallBanner() {
     }
   })
 
-  if (!session || !canInstall || isStandalone || dismissed) return null
+  // iOS never fires beforeinstallprompt: show the Share > Add to Home Screen steps instead of a button.
+  const iosManual = isIos && !canInstall
+  if (!session || (!canInstall && !iosManual) || isStandalone || dismissed) return null
 
   const dismiss = () => {
     setDismissed(true)
@@ -189,18 +192,28 @@ export function InstallBanner() {
     <div className="safe-x border-b border-line bg-surface-2 py-2 print:hidden">
       <Notice tone="info" role="region" aria-label="Install app" className="items-center">
         <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 text-[13.5px]">Install NivasOS on your home screen for one-tap access.</span>
-          <Button
-            type="button"
-            size="sm"
-            variant="brand"
-            onClick={() => {
-              void promptInstall()
-            }}
-          >
-            <Download className="size-4" aria-hidden="true" />
-            Install
-          </Button>
+          <span className="min-w-0 flex-1 text-[13.5px]">
+            {iosManual
+              ? 'Add NivasOS to your Home Screen for full-screen, one-tap access.'
+              : 'Install NivasOS on your home screen for one-tap access.'}
+          </span>
+          {iosManual ? (
+            <Button type="button" size="sm" variant="brand" aria-expanded={iosSteps} onClick={() => setIosSteps((v) => !v)}>
+              {iosSteps ? 'Hide' : 'How'}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="brand"
+              onClick={() => {
+                void promptInstall()
+              }}
+            >
+              <Download className="size-4" aria-hidden="true" />
+              Install
+            </Button>
+          )}
           <button
             type="button"
             aria-label="Dismiss install prompt"
@@ -210,6 +223,15 @@ export function InstallBanner() {
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
+        {iosManual && iosSteps && (
+          <ol aria-label="Add to Home Screen steps" className="mt-2 flex list-decimal flex-col gap-1 pl-5 text-[13.5px]">
+            <li>
+              Tap <Share className="inline size-4 align-[-3px]" aria-label="Share" /> Share in Safari's toolbar.
+            </li>
+            <li>Scroll down and tap Add to Home Screen, then Add.</li>
+            <li>Open NivasOS from your Home Screen. You'll sign in once more there.</li>
+          </ol>
+        )}
       </Notice>
     </div>
   )

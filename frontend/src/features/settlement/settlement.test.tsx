@@ -216,7 +216,7 @@ describe('Settlement as caretaker', () => {
   test('resident detail links a vacated stay to the settlement', async () => {
     mockApi({ posts: [], postResponse: { status: 201, body: CREATED } })
     renderAt('/caretaker/residents/res-1')
-    const link = await screen.findByRole('link', { name: 'View settlement' })
+    const link = await screen.findByRole('link', { name: 'Move-out bill' })
     expect(link).toHaveAttribute('href', '/caretaker/residents/res-1/settlement/stay-1')
   })
 })

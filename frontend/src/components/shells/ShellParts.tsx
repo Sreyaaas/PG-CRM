@@ -165,7 +165,7 @@ export function TopBar({
   return (
     <header
       className={cn(
-        'sticky top-0 z-30 border-b border-line bg-page pt-[env(safe-area-inset-top)] print:hidden',
+        'sticky top-0 z-30 border-b border-line bg-page pt-[env(safe-area-inset-top)] supports-[backdrop-filter]:bg-[color-mix(in_oklab,var(--page)_82%,transparent)] supports-[backdrop-filter]:backdrop-blur-xl supports-[backdrop-filter]:backdrop-saturate-150 print:hidden',
         className,
       )}
     >
@@ -207,16 +207,18 @@ function TabLink({ item, active, badge = 0 }: { item: ShellNavItem; active: bool
       to={item.to}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'relative flex h-full min-w-0 flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors active:opacity-70',
+        'relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors active:opacity-70',
         active ? 'text-ink' : 'text-muted',
       )}
     >
-      {active && (
-        <span aria-hidden="true" className="absolute inset-x-[22%] top-0 h-[3px] rounded-b-full bg-brand" />
-      )}
-      <span className={cn('relative [&_svg]:size-[22px]', active ? '[&_svg]:stroke-[2.2]' : '[&_svg]:stroke-[1.8]')}>
+      <span
+        className={cn(
+          'relative inline-flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-200 [&_svg]:size-[22px]',
+          active ? 'bg-brand-soft text-brand-ink [&_svg]:stroke-[2.2]' : '[&_svg]:stroke-[1.8]',
+        )}
+      >
         {item.icon}
-        {badge > 0 && <CountBadge count={badge} className="absolute -right-3 -top-1.5" />}
+        {badge > 0 && <CountBadge count={badge} className="absolute -right-1 -top-1" />}
       </span>
       <span className="max-w-full truncate px-0.5">{item.label}</span>
     </NavLink>
@@ -241,17 +243,23 @@ export function BottomNav({
   className?: string
 }) {
   const isActive = useIsActive()
+  // The last tab (More) holds every section without its own tab, so it lights up whenever no other tab does.
+  const tabs = [...left, ...right]
+  const otherActive = tabs.slice(0, -1).some((item) => isActive(item, exactRoot))
+  const active = (item: ShellNavItem) =>
+    isActive(item, exactRoot) || (item === tabs[tabs.length - 1] && !otherActive)
   return (
     <nav
       aria-label={label}
+      data-bottom-nav
       className={cn(
-        'fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] print:hidden',
+        'fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] supports-[backdrop-filter]:bg-[color-mix(in_oklab,var(--surface)_82%,transparent)] supports-[backdrop-filter]:backdrop-blur-xl supports-[backdrop-filter]:backdrop-saturate-150 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] print:hidden',
         className,
       )}
     >
       <div className="mx-auto grid h-16 max-w-lg grid-cols-5 items-stretch">
         {left.map((item) => (
-          <TabLink key={item.to} item={item} active={isActive(item, exactRoot)} badge={badges[item.to]} />
+          <TabLink key={item.to} item={item} active={active(item)} badge={badges[item.to]} />
         ))}
         <div className="flex items-start justify-center">
           <button
@@ -265,7 +273,7 @@ export function BottomNav({
           </button>
         </div>
         {right.map((item) => (
-          <TabLink key={item.to} item={item} active={isActive(item, exactRoot)} badge={badges[item.to]} />
+          <TabLink key={item.to} item={item} active={active(item)} badge={badges[item.to]} />
         ))}
       </div>
     </nav>
@@ -284,7 +292,7 @@ export function QuickActionList({ actions, onPick }: { actions: QuickAction[]; o
             onClick={onPick}
             className="flex min-h-15 items-center gap-3.5 rounded-xl px-2 py-2.5 hover:bg-surface-2 active:bg-surface-2"
           >
-            <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink [&_svg]:size-5">
+            <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-ink ring-1 ring-inset ring-[color-mix(in_oklab,var(--brand)_25%,transparent)] [&_svg]:size-5">
               {a.icon}
             </span>
             <span className="min-w-0 flex-1">

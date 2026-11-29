@@ -342,6 +342,18 @@
   }
 }
 
+/* Large text (Settings > Appearance), for older staff. Page content and sheet bodies are scaled; the top and tab
+   bars keep their size so they never crowd out the screen. `zoom` reflows (no sideways scrolling), unlike scale. */
+:root[data-text='large'] main,
+:root[data-text='large'] [data-sheet-body] {
+  zoom: 1.15;
+}
+
+/* iOS: the keyboard is open (see lib/keyboardInset.ts). The tab bar would float above it and hide the field. */
+:root[data-keyboard='open'] [data-bottom-nav] {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

@@ -61,10 +61,10 @@ export function BrandMark({ size = 'md', className }: { size?: 'sm' | 'md' | 'lg
         className,
       )}
     >
-      <svg viewBox="0 0 24 24" className="size-[62%]" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 11L12 4l8 7" />
-        <path d="M6.5 9.5V20h11V9.5" />
-        <path d="M10 20v-6h4v6" />
+      {/* The NivasOS mark: a doorway that is also the "n" of Nivas (home). Same geometry as public/favicon.svg and
+          tools/generate_icons.py; drawn in currentColor so it follows the colour palette setting. */}
+      <svg viewBox="0 0 64 64" className="size-full" fill="currentColor">
+        <path d="M18 50V30a14 14 0 0 1 28 0v20h-8V30a6 6 0 0 0-12 0v20z" />
       </svg>
     </span>
   )

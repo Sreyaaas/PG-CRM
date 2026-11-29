@@ -201,6 +201,11 @@ describe('FE-04 Home screens', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = (input as Request).url
       if (url.endsWith('/api/v1/properties')) return jsonResponse(props)
+      if (url.endsWith('/api/v1/bed-board')) {
+        return jsonResponse({
+          properties: props.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name, rooms: (boards as Record<string, { rooms?: unknown[] }>)[p.id]?.rooms ?? [] })),
+        })
+      }
       if (url.includes('/bed-board')) {
         const propId = url.split('/properties/')[1].split('/')[0]
         return jsonResponse(boards[propId])
@@ -284,6 +289,11 @@ describe('FE-04 Home screens', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = (input as Request).url
       if (url.endsWith('/api/v1/properties')) return jsonResponse(props)
+      if (url.endsWith('/api/v1/bed-board')) {
+        return jsonResponse({
+          properties: props.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name, rooms: (boards as Record<string, { rooms?: unknown[] }>)[p.id]?.rooms ?? [] })),
+        })
+      }
       if (url.includes('/bed-board')) {
         const propId = url.split('/properties/')[1].split('/')[0]
         return jsonResponse(boards[propId])
@@ -353,6 +363,11 @@ describe('FE-04 Home screens', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = (input as Request).url
       if (url.endsWith('/api/v1/properties')) return jsonResponse(props)
+      if (url.endsWith('/api/v1/bed-board')) {
+        return jsonResponse({
+          properties: props.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name, rooms: (boards as Record<string, { rooms?: unknown[] }>)[p.id]?.rooms ?? [] })),
+        })
+      }
       if (url.includes('/bed-board')) {
         const propId = url.split('/properties/')[1].split('/')[0]
         return jsonResponse(boards[propId])

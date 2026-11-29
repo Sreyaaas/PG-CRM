@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/api/client'
 import type { Property } from '@/features/properties/api'
 import type { BoardBed, BoardRoom } from '@/features/rooms/api'
@@ -45,34 +45,39 @@ export function addCounts(all: BedCounts[]): BedCounts {
   )
 }
 
-/** Loads GET /properties/{id}/bed-board for every property, sharing the rooms page cache key. */
+/** Query key of the org-wide bed board. Invalidating `['bed-board', orgId]` refreshes it and every per-property board. */
+export const orgBoardKey = (orgId: string) => ['bed-board', orgId, 'org'] as const
+
+/**
+ * Every building's bed board from one `GET /bed-board` request (it used to be one request per building).
+ * `properties` picks and orders the buildings shown; RLS already limits caretakers to their own.
+ */
 export function useBoards(orgId: string, properties: Pick<Property, 'id' | 'name'>[]) {
-  const results = useQueries({
-    queries: properties.map((p) => ({
-      queryKey: ['bed-board', orgId, p.id],
-      enabled: Boolean(orgId),
-      refetchOnWindowFocus: true,
-      retry: false,
-      queryFn: async () => {
-        const { data } = await apiClient.GET('/api/v1/properties/{property_id}/bed-board', {
-          params: { path: { property_id: p.id }, header: { 'x-org-id': orgId } },
-        })
-        return data?.rooms ?? []
-      },
-    })),
+  const query = useQuery({
+    queryKey: orgBoardKey(orgId),
+    enabled: Boolean(orgId) && properties.length > 0,
+    refetchOnWindowFocus: true,
+    retry: false,
+    queryFn: async () => {
+      const { data } = await apiClient.GET('/api/v1/bed-board', {
+        params: { header: { 'x-org-id': orgId } },
+      })
+      return data?.properties ?? []
+    },
   })
 
-  const boards = properties.map((p, i) => {
-    const rooms = (results[i]?.data ?? []) as BoardRoom[]
+  const byId = new Map((Array.isArray(query.data) ? query.data : []).map((p) => [p.id, p.rooms ?? []]))
+  const boards = properties.map((p) => {
+    const rooms = (byId.get(p.id) ?? []) as BoardRoom[]
     const beds: BoardBedWithRoom[] = rooms.flatMap((r) =>
       (r.beds ?? []).map((b) => ({ ...b, roomLabel: r.label, propertyId: p.id, propertyName: p.name })),
     )
-    return { property: p, rooms, beds, counts: countBeds(rooms), isLoading: results[i]?.isLoading ?? false }
+    return { property: p, rooms, beds, counts: countBeds(rooms), isLoading: query.isLoading }
   })
 
   return {
     boards,
-    isLoading: results.some((r) => r.isLoading),
+    isLoading: query.isLoading,
     totals: addCounts(boards.map((b) => b.counts)),
   }
 }

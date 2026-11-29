@@ -6,7 +6,7 @@ import { ApiError, apiClient } from '@/api/client'
 import { useToast } from '@/components/Toast'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Field, FieldGroup } from '@/components/ui/field'
+import { Field } from '@/components/ui/field'
 import { Input, MoneyInput, Textarea } from '@/components/ui/input'
 import { LoadingRows, Notice, PageHeader } from '@/components/ui/misc'
 import { useOrgId, usePropertyQuery, type Property } from './api'
@@ -104,14 +104,36 @@ function PropertyForm({ property }: { property?: Property }) {
           <Field id="p-name" label="Name *" error={errors.name?.message}>
             <TextInput id="p-name" reg={register('name')} placeholder="Sunrise PG" />
           </Field>
+          <Field id="p-locality" label="Locality" error={errors.locality?.message}>
+            <TextInput id="p-locality" reg={register('locality')} placeholder="HSR Layout" />
+          </Field>
           <Field id="p-address" label="Address" error={errors.address?.message}>
             <TextInput id="p-address" reg={register('address')} />
           </Field>
-          <Field id="p-locality" label="Locality" error={errors.locality?.message}>
-            <TextInput id="p-locality" reg={register('locality')} />
+          <Field
+            id="p-due-day"
+            label="Rent due by day of month"
+            hint="Rent is for the calendar month and shows as overdue after this day"
+            error={errors.rent_due_day?.message}
+          >
+            <TextInput id="p-due-day" numeric reg={register('rent_due_day')} />
           </Field>
-          <Field id="p-daily" label="Short-term daily rate" error={errors.short_term_daily_rate?.message}>
-            <TextInput id="p-daily" money reg={register('short_term_daily_rate')} placeholder="500" />
+        </Card>
+
+        <MoreSection
+          title="Joining charges and notice"
+          summary="Deposit, maintenance, exit deduction, notice day, daily rate"
+          open={Boolean(property) || hasError(errors, BILLING_FIELDS)}
+        >
+          <Field id="p-deposit" label="Security deposit (refundable)" error={errors.security_deposit?.message}>
+            <TextInput id="p-deposit" money reg={register('security_deposit')} placeholder="0" />
+          </Field>
+          <Field
+            id="p-maint"
+            label="Maintenance charge at joining (one-time, not refundable)"
+            error={errors.maintenance_charge?.message}
+          >
+            <TextInput id="p-maint" money reg={register('maintenance_charge')} placeholder="0" />
           </Field>
           <Field
             id="p-exit"
@@ -121,9 +143,24 @@ function PropertyForm({ property }: { property?: Property }) {
           >
             <TextInput id="p-exit" money reg={register('exit_deduction')} placeholder="0" />
           </Field>
-          <Field id="p-rules" label="House rules" error={errors.house_rules?.message}>
-            <Textarea id="p-rules" rows={4} {...register('house_rules')} />
+          <Field
+            id="p-notice-day"
+            label="Notice deadline day"
+            hint="Residents who give notice on or before this day leave at the end of that month; later notice means they also pay the next month"
+            error={errors.notice_deadline_day?.message}
+          >
+            <TextInput id="p-notice-day" numeric reg={register('notice_deadline_day')} />
           </Field>
+          <Field id="p-daily" label="Short-term daily rate" error={errors.short_term_daily_rate?.message}>
+            <TextInput id="p-daily" money reg={register('short_term_daily_rate')} placeholder="500" />
+          </Field>
+        </MoreSection>
+
+        <MoreSection
+          title="Payment fallback and house rules"
+          summary="Backup UPI ID, bank details, rules residents see"
+          open={Boolean(property) || hasError(errors, OTHER_FIELDS)}
+        >
           <Field id="p-fallback" label="Fallback UPI ID" error={errors.fallback_upi_id?.message}>
             <Input
               id="p-fallback"
@@ -139,42 +176,69 @@ function PropertyForm({ property }: { property?: Property }) {
           <Field id="p-bank" label="Bank details" error={errors.bank_details?.message}>
             <Textarea id="p-bank" rows={3} {...register('bank_details')} />
           </Field>
-        </Card>
-
-        <FieldGroup legend="Billing">
-          <Field
-            id="p-due-day"
-            label="Rent due by day of month"
-            hint="Rent is for the calendar month and shows as overdue after this day"
-            error={errors.rent_due_day?.message}
-          >
-            <TextInput id="p-due-day" numeric reg={register('rent_due_day')} />
+          <Field id="p-rules" label="House rules" error={errors.house_rules?.message}>
+            <Textarea id="p-rules" rows={4} {...register('house_rules')} />
           </Field>
-          <Field id="p-deposit" label="Security deposit (refundable)" error={errors.security_deposit?.message}>
-            <TextInput id="p-deposit" money reg={register('security_deposit')} placeholder="0" />
-          </Field>
-          <Field
-            id="p-maint"
-            label="Maintenance charge at joining (one-time, not refundable)"
-            error={errors.maintenance_charge?.message}
-          >
-            <TextInput id="p-maint" money reg={register('maintenance_charge')} placeholder="0" />
-          </Field>
-          <Field
-            id="p-notice-day"
-            label="Notice deadline day"
-            hint="Residents who give notice on or before this day leave at the end of that month; later notice means they also pay the next month"
-            error={errors.notice_deadline_day?.message}
-          >
-            <TextInput id="p-notice-day" numeric reg={register('notice_deadline_day')} />
-          </Field>
-        </FieldGroup>
+        </MoreSection>
 
         <Button type="submit" size="lg" block disabled={saveMutation.isPending}>
           {saveMutation.isPending ? 'Saving…' : property ? 'Save changes' : 'Create property'}
         </Button>
       </form>
     </div>
+  )
+}
+
+const BILLING_FIELDS = [
+  'security_deposit',
+  'maintenance_charge',
+  'exit_deduction',
+  'notice_deadline_day',
+  'short_term_daily_rate',
+] as const
+const OTHER_FIELDS = ['fallback_upi_id', 'bank_details', 'house_rules'] as const
+
+function hasError(errors: Record<string, unknown>, fields: readonly string[]): boolean {
+  return fields.some((f) => Boolean(errors[f]))
+}
+
+/** Progressive disclosure: the essentials stay on screen, the rest opens on demand (always open when editing). */
+function MoreSection({
+  title,
+  summary,
+  open,
+  children,
+}: {
+  title: string
+  summary: string
+  open: boolean
+  children: React.ReactNode
+}) {
+  return (
+    <details
+      open={open || undefined}
+      className="group rounded-card border border-line bg-surface shadow-xs [&[open]>summary_svg]:rotate-180"
+    >
+      <summary className="flex min-h-15 cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-ink">{title}</span>
+          <span className="block text-[13px] text-muted">{summary}</span>
+        </span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="size-4 shrink-0 text-muted transition-transform"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </summary>
+      <div className="flex flex-col gap-4 border-t border-line px-4 pb-5 pt-4 sm:px-5">{children}</div>
+    </details>
   )
 }
 

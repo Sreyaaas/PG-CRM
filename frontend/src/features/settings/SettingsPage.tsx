@@ -33,6 +33,7 @@ import { cn } from '@/lib/utils'
 import {
   useAppearance,
   type DensityChoice,
+  type TextSizeChoice,
   type RadiusChoice,
   type ThemeChoice,
 } from './appearance'
@@ -445,6 +446,15 @@ export function SettingsPage() {
             onChange={(value) => update('theme', value)}
           />
           <PalettePicker value={prefs.palette} onChange={(value) => update('palette', value)} />
+          <SegmentedPair<TextSizeChoice>
+            label="Text size"
+            value={prefs.textSize}
+            options={[
+              { value: 'normal', label: 'Normal' },
+              { value: 'large', label: 'Large' },
+            ]}
+            onChange={(value) => update('textSize', value)}
+          />
           <SegmentedPair<DensityChoice>
             label="Density"
             value={prefs.density}
@@ -469,12 +479,12 @@ export function SettingsPage() {
       {/* Install app */}
       {!isStandalone && (
         <Card data-testid="install-app-section">
-          <CardHeader title="Install app" description="Add PG-CRM to your home screen" />
+          <CardHeader title="Install app" description="Add NivasOS to your home screen" />
           <CardBody className="flex flex-col gap-3">
             {canInstall ? (
               <>
                 <p className="text-[14px] text-muted">
-                  Install PG-CRM for quick one-tap access from your home screen.
+                  Install NivasOS for quick one-tap access from your home screen.
                 </p>
                 <div>
                   <Button

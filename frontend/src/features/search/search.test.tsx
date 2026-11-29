@@ -49,6 +49,7 @@ function renderApp() {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const path = new URL((input as Request).url).pathname
     if (path.endsWith('/properties')) return json([PROPERTY])
+    if (path === '/api/v1/bed-board') return json({ properties: [{ id: PROPERTY.id, name: PROPERTY.name, rooms: BOARD.rooms }] })
     if (path.endsWith('/bed-board')) return json(BOARD)
     if (path.endsWith('/complaints')) return json(COMPLAINTS)
     return json([])

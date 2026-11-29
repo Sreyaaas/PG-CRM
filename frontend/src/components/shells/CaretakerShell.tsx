@@ -19,12 +19,12 @@ export type { ShellNavItem } from './ShellParts'
 
 const SIDEBAR_ITEMS = [
   NAV.home,
-  NAV.complaints,
   NAV.checkIns,
   NAV.payments,
   NAV.residents,
-  NAV.expenses,
   NAV.beds,
+  NAV.complaints,
+  NAV.expenses,
   NAV.cash,
   NAV.more,
 ]
@@ -45,7 +45,7 @@ export interface CaretakerShellProps {
  * doesn't show a narrow phone column.
  */
 export function CaretakerShell({
-  orgName = 'PG-CRM',
+  orgName = 'NivasOS',
   userName,
   onLogout,
   onSwitchOrg,
@@ -73,7 +73,7 @@ export function CaretakerShell({
           <div className="flex h-14 items-center gap-2.5 px-4 pt-[env(safe-area-inset-top)]">
             <BrandMark size="sm" />
             <span className="text-[15px] font-bold tracking-[-0.02em]">
-              PG-CRM
+              NivasOS
             </span>
           </div>
           <div className="px-3 pb-2 pt-1">
@@ -126,7 +126,7 @@ export function CaretakerShell({
 
       <BottomNav
         label="Caretaker navigation"
-        left={[NAV.home, NAV.checkIns]}
+        left={[NAV.home, NAV.people]}
         right={[NAV.payments, NAV.more]}
         exactRoot="/caretaker"
         badges={badges}

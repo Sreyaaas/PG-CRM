@@ -87,7 +87,7 @@ export function Sheet({
   if (!open) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-end justify-center pb-[var(--kb-inset,0px)] sm:items-center sm:p-6">
       <div
         aria-hidden="true"
         data-testid="sheet-backdrop"
@@ -102,7 +102,7 @@ export function Sheet({
         aria-label={ariaLabel}
         tabIndex={-1}
         className={cn(
-          'anim-sheet relative flex max-h-[92dvh] w-full flex-col overflow-hidden bg-surface text-ink shadow-lg outline-none',
+          'anim-sheet relative flex max-h-[calc(92dvh-var(--kb-inset,0px))] w-full flex-col overflow-hidden bg-surface text-ink shadow-lg outline-none',
           'rounded-t-[20px] border border-b-0 border-line',
           'sm:max-h-[85dvh] sm:max-w-[440px] sm:rounded-2xl sm:border-b',
           className,
@@ -126,6 +126,7 @@ export function Sheet({
           </button>
         </div>
         <div
+          data-sheet-body
           className={cn(
             'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5',
             footer ? 'pb-4' : 'pb-[max(16px,env(safe-area-inset-bottom))] sm:pb-5',
