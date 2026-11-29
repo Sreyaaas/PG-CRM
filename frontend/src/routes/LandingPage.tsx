@@ -327,9 +327,6 @@ export function LandingPage() {
             </div>
           </div>
         </div>
-
-        {/* Clean Grass Horizon below App Window (no text strip) */}
-        <div aria-hidden="true" className="h-16 sm:h-24" />
       </div>
 
       {/* Euphoria-inspired 3-Card Role Switcher */}
