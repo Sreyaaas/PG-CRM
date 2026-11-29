@@ -44,9 +44,9 @@ const ROLES: {
     id: 'owners',
     label: 'PG Owners',
     title: 'PG Owners',
-    desc: 'Track real-time occupancy, reconcile bank CSV statements, approve discounts, and audit every rupee handed over.',
-    points: ['Bank CSV UTR matching', 'Owner-only cash sign-off'],
-    stat: '100% audit trail',
+    desc: 'Track real-time occupancy, match bank statements, approve discounts, and see every rupee handed over.',
+    points: ['Automatic bank statement matching', 'Owner-only cash sign-off'],
+    stat: 'Full payment history',
     cta: 'Get Started',
     to: '/signup',
     icon: ShieldCheck,
@@ -67,13 +67,13 @@ const ROLES: {
 const CAPABILITIES = [
   {
     icon: ShieldCheck,
-    title: 'Anti-theft cash & ledger rules',
-    desc: 'No silent deletions. Caretakers log cash on the spot, and every rupee stays in their handover balance until you sign off.',
+    title: 'No missing cash or silent edits',
+    desc: 'Payments cannot be quietly deleted. Caretakers log cash on the spot, and every rupee stays in their balance until you collect it.',
   },
   {
     icon: FileSpreadsheet,
-    title: 'One-click bank CSV match',
-    desc: 'Upload your monthly UPI or bank statement CSV to auto-match UTRs against rent dues and flag amount mismatches.',
+    title: 'One-click bank statement match',
+    desc: 'Upload your monthly UPI or bank statement CSV to automatically match payments against rent dues and spot mismatches.',
   },
   {
     icon: BedDouble,
@@ -106,12 +106,12 @@ const COMPARISON = [
   {
     topic: 'Cash collection',
     before: 'Paper notebooks & unverified cash balances',
-    after: 'Timestamped ledger + owner handover sign-off',
+    after: 'Timestamped cash log + owner handover sign-off',
   },
   {
     topic: 'UPI verification',
     before: 'Scrolling screenshots & bank apps manually',
-    after: 'Bank CSV upload auto-matches UTRs in seconds',
+    after: 'Bank statement upload matches payments in seconds',
   },
   {
     topic: 'Move-outs & deposits',
@@ -127,15 +127,15 @@ const FAQS = [
   },
   {
     q: 'How does Nivas OS prevent cash leaks or silent edits?',
-    a: 'All business rules live in PostgreSQL. Rent invoices, payments, and cash logs cannot be silently deleted, discount requests require owner approval, and caretaker cash stays tracked until handed over.',
+    a: 'Rent invoices, payments, and cash logs cannot be silently deleted. Discount requests require owner approval, and caretaker cash stays tracked until handed over.',
   },
   {
     q: 'Can I manage multiple PG buildings and caretakers?',
-    a: 'Yes. Owners can add multiple buildings with separate rent due days, deposit rules, and UPI VPAs, and assign caretakers strictly to their specific buildings.',
+    a: 'Yes. Owners can add multiple buildings with separate rent due days, deposit rules, and UPI IDs, and assign caretakers strictly to their specific buildings.',
   },
   {
     q: 'Is resident KYC data protected under Indian law?',
-    a: 'Yes. Nivas OS is built for the Digital Personal Data Protection Act, 2023 (DPDP Act) with PostgreSQL Row-Level Security isolating each PG organization and zero PII exposed on public links.',
+    a: 'Yes. Nivas OS follows India’s DPDP Act, 2023—every PG’s data is kept strictly separate, and public QR or receipt links never show phone numbers or KYC documents.',
   },
 ] as const
 
