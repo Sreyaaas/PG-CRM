@@ -16,7 +16,7 @@ self.addEventListener('push', (event) => {
       self.registration.showNotification(data.title || 'NivasOS', {
         body: data.body || '',
         icon: '/pwa-192x192.png',
-        badge: '/pwa-192x192.png',
+        badge: '/badge-96x96.png', // Android uses only its shape (alpha) in the status bar
         tag: data.tag,
         data: { url: data.url || '/' },
       }),

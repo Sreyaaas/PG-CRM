@@ -4,7 +4,17 @@ export const pwaOptions: Partial<VitePWAOptions> = {
   // 'autoUpdate' (not FE-51's 'prompt'): a stale shell after a deploy showed a blank screen. UpdatePromptContainer
   // also checks for a new version whenever the app returns to the foreground (iOS rarely checks on its own).
   registerType: 'autoUpdate',
-  includeAssets: ['pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png', 'apple-touch-icon.png', 'favicon.svg'],
+  includeAssets: [
+    'pwa-192x192.png',
+    'pwa-512x512.png',
+    'pwa-maskable-512x512.png',
+    'pwa-monochrome-512x512.png',
+    'badge-96x96.png',
+    'apple-touch-icon.png',
+    'favicon.svg',
+    'favicon-light.svg',
+    'favicon-dark.svg',
+  ],
   manifest: {
     name: 'NivasOS',
     short_name: 'NivasOS',
@@ -41,6 +51,13 @@ export const pwaOptions: Partial<VitePWAOptions> = {
         sizes: '512x512',
         type: 'image/png',
         purpose: 'maskable',
+      },
+      {
+        // Android 13+ themed icons (Material You): the arch alone, recoloured to match the phone's wallpaper.
+        src: '/pwa-monochrome-512x512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'monochrome',
       },
     ],
   },

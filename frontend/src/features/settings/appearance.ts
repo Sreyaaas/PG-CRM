@@ -59,6 +59,30 @@ export function loadAppearance(): AppearancePrefs {
   }
 }
 
+/** Page colour per theme: the phone's status bar / browser toolbar (theme-color) is painted with it. */
+const THEME_COLOR = { light: '#faf7f0', dark: '#0f0e0d' } as const
+
+/**
+ * The status bar colour and the browser-tab icon follow the theme shown in the app. On "Match phone" they follow
+ * the phone (index.html's media-specific theme-color tags and the adaptive favicon.svg); a light or dark choice made
+ * in the app overrides both, so a dark app never sits under a light status bar.
+ */
+function syncChrome(theme: ThemeChoice): void {
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const media = meta.getAttribute('media') ?? meta.dataset.media ?? ''
+    if (!meta.dataset.media && media) meta.dataset.media = media
+    if (theme === 'system') {
+      if (meta.dataset.media) meta.setAttribute('media', meta.dataset.media)
+      meta.content = meta.dataset.media?.includes('dark') ? THEME_COLOR.dark : THEME_COLOR.light
+    } else {
+      meta.removeAttribute('media')
+      meta.content = THEME_COLOR[theme]
+    }
+  }
+  const icon = document.querySelector<HTMLLinkElement>('link[data-app-icon]')
+  if (icon) icon.href = theme === 'system' ? '/favicon.svg' : `/favicon-${theme}.svg`
+}
+
 export function applyAppearance(prefs: AppearancePrefs): void {
   if (typeof document === 'undefined') return
   const root = document.documentElement
@@ -68,6 +92,7 @@ export function applyAppearance(prefs: AppearancePrefs): void {
   } else {
     root.dataset.theme = prefs.theme
   }
+  syncChrome(prefs.theme)
 
   root.dataset.density = prefs.density
   root.dataset.radius = prefs.radius
