@@ -17,6 +17,77 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { RoleRedirect } from './ProtectedRoutes'
 
 type RoleTab = 'caretakers' | 'owners' | 'multi'
+type PreviewTab = 'Today' | 'Bed Board' | 'Check-ins' | 'Dues & Rent' | 'Cash'
+
+const PREVIEW_TABS: Record<
+  PreviewTab,
+  {
+    badge: string
+    kpis: { label: string; value: string; tone?: string }[]
+    cards: { title: string; sub: string; pill: string; highlight?: 'green' | 'amber' }[]
+  }
+> = {
+  Today: {
+    badge: '94% occupied',
+    kpis: [
+      { label: 'Beds Filled', value: '45 / 48' },
+      { label: 'On Notice', value: '2', tone: 'text-amber-700' },
+      { label: 'Pending Dues', value: '₹18,500' },
+    ],
+    cards: [
+      { title: '2 QR check-ins waiting', sub: 'Tap to review & assign beds', pill: 'Review', highlight: 'amber' },
+      { title: '101-B · Available now', sub: 'Floor 1 · ₹10,500/mo', pill: 'Vacant', highlight: 'green' },
+    ],
+  },
+  'Bed Board': {
+    badge: '94% occupied',
+    kpis: [
+      { label: 'Total Beds', value: '48' },
+      { label: 'Vacant', value: '3', tone: 'text-emerald-700' },
+      { label: 'Collected', value: '₹4.82L' },
+    ],
+    cards: [
+      { title: '101-A · Anika Rao', sub: '₹10,500/mo · Bank statement matched', pill: 'Occupied' },
+      { title: '101-B · Available', sub: 'Tap to share QR join link', pill: 'Vacant', highlight: 'green' },
+    ],
+  },
+  'Check-ins': {
+    badge: '2 pending',
+    kpis: [
+      { label: 'Pending', value: '2', tone: 'text-amber-700' },
+      { label: 'Approved', value: '14' },
+      { label: 'Avg. Time', value: '60s' },
+    ],
+    cards: [
+      { title: 'Vikram Sharma', sub: 'Aadhaar uploaded · /join/hsr-a', pill: 'Approve', highlight: 'amber' },
+      { title: 'Sneha Patel', sub: 'ID & emergency contact ready', pill: 'Approve', highlight: 'green' },
+    ],
+  },
+  'Dues & Rent': {
+    badge: '96% collected',
+    kpis: [
+      { label: 'Collected', value: '₹4.82L', tone: 'text-emerald-700' },
+      { label: 'Pending', value: '₹18,500' },
+      { label: 'Overdue', value: '1', tone: 'text-amber-700' },
+    ],
+    cards: [
+      { title: '103-B · Rahul Verma', sub: '₹9,500 due · 3 days overdue', pill: 'Remind', highlight: 'amber' },
+      { title: '101-A · Anika Rao', sub: '₹10,500 paid · UPI verified', pill: 'Paid', highlight: 'green' },
+    ],
+  },
+  Cash: {
+    badge: 'All signed',
+    kpis: [
+      { label: 'Cash in Hand', value: '₹18,500' },
+      { label: 'Handed Over', value: '₹52,000', tone: 'text-emerald-700' },
+      { label: 'Missing', value: '₹0' },
+    ],
+    cards: [
+      { title: 'Ravi (Caretaker)', sub: '2 cash payments logged today', pill: '₹18,500' },
+      { title: 'Last Handover', sub: 'Signed off by owner · 26 Nov', pill: 'Verified', highlight: 'green' },
+    ],
+  },
+}
 
 const ROLES: {
   id: RoleTab
@@ -152,6 +223,7 @@ function isStandalonePwa(): boolean {
 export function LandingPage() {
   const { session } = useAuth()
   const [activeRole, setActiveRole] = useState<RoleTab>('owners')
+  const [activePreview, setActivePreview] = useState<PreviewTab>('Bed Board')
   const [openFaq, setOpenFaq] = useState<number | null>(0)
 
   if (session) {
@@ -263,65 +335,101 @@ export function LandingPage() {
                 </span>
               </div>
               <span className="rounded-full bg-[#F4F4F5] px-2.5 py-0.5 text-[11px] font-semibold text-[#3F3F46]">
-                94% occupied
+                {PREVIEW_TABS[activePreview].badge}
               </span>
+            </div>
+
+            {/* Mobile preview switcher */}
+            <div className="flex gap-1.5 overflow-x-auto border-b border-[#F4F4F5] px-3.5 py-2 sm:hidden">
+              {(Object.keys(PREVIEW_TABS) as PreviewTab[]).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => setActivePreview(item)}
+                  className={
+                    activePreview === item
+                      ? 'shrink-0 rounded-full bg-[#0A0A0A] px-3 py-1 text-[11.5px] font-semibold text-white'
+                      : 'shrink-0 rounded-full bg-[#F4F4F5] px-3 py-1 text-[11.5px] font-medium text-[#52525B]'
+                  }
+                >
+                  {item}
+                </button>
+              ))}
             </div>
 
             <div className="grid sm:grid-cols-[165px_minmax(0,1fr)]">
               <aside className="hidden border-r border-[#F4F4F5] p-3 text-[12px] sm:block">
                 <div className="space-y-1">
-                  {['Today', 'Bed Board', 'Check-ins', 'Dues & Rent', 'Cash'].map(
-                    (item, idx) => (
-                      <div
-                        key={item}
-                        className={
-                          idx === 1
-                            ? 'rounded-lg bg-[#0A0A0A] px-3 py-1.5 font-semibold text-white'
-                            : 'rounded-lg px-3 py-1.5 font-medium text-[#71717A]'
-                        }
-                      >
-                        {item}
-                      </div>
-                    ),
-                  )}
+                  {(Object.keys(PREVIEW_TABS) as PreviewTab[]).map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setActivePreview(item)}
+                      className={
+                        activePreview === item
+                          ? 'w-full rounded-lg bg-[#0A0A0A] px-3 py-1.5 text-left font-semibold text-white transition cursor-pointer'
+                          : 'w-full rounded-lg px-3 py-1.5 text-left font-medium text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#0A0A0A] cursor-pointer'
+                      }
+                    >
+                      {item}
+                    </button>
+                  ))}
                 </div>
               </aside>
 
               <div className="p-3.5 sm:p-5">
                 <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                  <div className="rounded-xl border border-[#E4E4E7] p-2.5 sm:p-3">
-                    <p className="text-[10.5px] font-medium text-[#71717A] sm:text-[11px]">Total Beds</p>
-                    <p className="mt-0.5 text-[18px] font-bold tabular-nums sm:text-[22px]">48</p>
-                  </div>
-                  <div className="rounded-xl border border-[#E4E4E7] p-2.5 sm:p-3">
-                    <p className="text-[10.5px] font-medium text-[#71717A] sm:text-[11px]">Vacant</p>
-                    <p className="mt-0.5 text-[18px] font-bold tabular-nums text-emerald-700 sm:text-[22px]">3</p>
-                  </div>
-                  <div className="rounded-xl border border-[#E4E4E7] p-2.5 sm:p-3">
-                    <p className="text-[10.5px] font-medium text-[#71717A] sm:text-[11px]">Collected</p>
-                    <p className="mt-0.5 text-[18px] font-bold tabular-nums sm:text-[22px]">₹4.82L</p>
-                  </div>
+                  {PREVIEW_TABS[activePreview].kpis.map((kpi) => (
+                    <div key={kpi.label} className="rounded-xl border border-[#E4E4E7] p-2.5 sm:p-3">
+                      <p className="text-[10.5px] font-medium text-[#71717A] sm:text-[11px]">
+                        {kpi.label}
+                      </p>
+                      <p className={`mt-0.5 text-[18px] font-bold tabular-nums sm:text-[22px] ${kpi.tone ?? ''}`}>
+                        {kpi.value}
+                      </p>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-[#E4E4E7] p-3">
-                    <div className="flex items-center justify-between text-[12px]">
-                      <span className="font-bold tabular-nums">101-A · Anika Rao</span>
-                      <span className="rounded-full bg-[#F4F4F5] px-2 py-0.5 text-[10.5px] font-semibold">
-                        Occupied
-                      </span>
+                  {PREVIEW_TABS[activePreview].cards.map((card) => (
+                    <div
+                      key={card.title}
+                      className={
+                        card.highlight === 'green'
+                          ? 'rounded-xl border border-emerald-200 bg-emerald-50/50 p-3'
+                          : card.highlight === 'amber'
+                            ? 'rounded-xl border border-amber-200 bg-amber-50/50 p-3'
+                            : 'rounded-xl border border-[#E4E4E7] p-3'
+                      }
+                    >
+                      <div className="flex items-center justify-between text-[12px]">
+                        <span className="font-bold tabular-nums">{card.title}</span>
+                        <span
+                          className={
+                            card.highlight === 'green'
+                              ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-800'
+                              : card.highlight === 'amber'
+                                ? 'rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800'
+                                : 'rounded-full bg-[#F4F4F5] px-2 py-0.5 text-[10.5px] font-semibold'
+                          }
+                        >
+                          {card.pill}
+                        </span>
+                      </div>
+                      <p
+                        className={
+                          card.highlight === 'green'
+                            ? 'mt-1 text-[11.5px] text-emerald-800'
+                            : card.highlight === 'amber'
+                              ? 'mt-1 text-[11.5px] text-amber-800'
+                              : 'mt-1 text-[11.5px] text-[#71717A]'
+                        }
+                      >
+                        {card.sub}
+                      </p>
                     </div>
-                    <p className="mt-1 text-[11.5px] text-[#71717A]">₹10,500/mo · Bank CSV Matched</p>
-                  </div>
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
-                    <div className="flex items-center justify-between text-[12px]">
-                      <span className="font-bold tabular-nums">101-B · Available</span>
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-800">
-                        Vacant
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11.5px] text-emerald-800">Tap to share QR join link</p>
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>
