@@ -7,6 +7,8 @@ import { Badge, type Tone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader, CardList } from '@/components/ui/card'
 import { EmptyState, ListRow, LoadingRows, PageHeader, ROW_LINK, Skeleton } from '@/components/ui/misc'
+import { Sheet } from '@/components/ui/sheet'
+import { useToast } from '@/components/Toast'
 import { useMyDiscountRequests } from '@/features/approvals/useDiscountRequests'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useCashLedger } from '@/features/cash/useCash'
@@ -28,6 +30,12 @@ const DISCOUNT_STATUS: Record<'pending' | 'approved' | 'rejected', { label: stri
 export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
   const [vacantLimit, setVacantLimit] = useState(10)
   const [floorFilter, setFloorFilter] = useState<string>('all')
+  const [selectedVacant, setSelectedVacant] = useState<{
+    bed: BoardBedWithRoom
+    room: BoardRoom | undefined
+    qrSlug: string | null
+  } | null>(null)
+  const { showToast } = useToast()
   const { session, membership } = useAuth()
   const orgId = membership?.org_id ?? ''
   const propertiesQuery = usePropertiesQuery()
@@ -305,14 +313,25 @@ export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
                             </div>
                             {meta && <div className="mt-0.5 text-[12.5px] text-muted">{meta}</div>}
                             <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Free beds">
-                              {group.beds.map((b) => (
-                                <span
-                                  key={b.id}
-                                  className="rounded-chip border border-line bg-surface-2 px-2 py-0.5 text-[12.5px] font-semibold text-ink tabular-nums"
-                                >
-                                  {b.label}
-                                </span>
-                              ))}
+                              {group.beds.map((b) => {
+                                const prop = properties.find((p) => p.id === b.propertyId)
+                                return (
+                                  <button
+                                    key={b.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setSelectedVacant({
+                                        bed: b,
+                                        room,
+                                        qrSlug: prop?.qr_slug ?? null,
+                                      })
+                                    }
+                                    className="rounded-chip border border-line bg-surface-2 px-2 py-0.5 text-[12.5px] font-semibold text-ink tabular-nums transition-colors hover:border-line-strong hover:bg-surface-3 cursor-pointer"
+                                  >
+                                    {b.label}
+                                  </button>
+                                )
+                              })}
                             </div>
                           </div>
                           <div className="shrink-0 text-right">
@@ -479,6 +498,72 @@ export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
           </div>
         </div>
       )}
+      <Sheet
+        open={selectedVacant !== null}
+        onClose={() => setSelectedVacant(null)}
+        title={selectedVacant ? `Bed ${selectedVacant.bed.label}` : ''}
+        description={
+          selectedVacant
+            ? `Room ${selectedVacant.bed.roomLabel}${
+                selectedVacant.room?.floor != null ? ` · Floor ${selectedVacant.room.floor}` : ''
+              }${
+                selectedVacant.room
+                  ? ` · ${selectedVacant.room.sharing}-sharing · ${selectedVacant.room.is_ac ? 'AC' : 'Non-AC'}`
+                  : ''
+              }`
+            : undefined
+        }
+        footer={
+          selectedVacant && (
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => setSelectedVacant(null)}>
+                Close
+              </Button>
+              {selectedVacant.qrSlug && (
+                <Button asChild variant="secondary">
+                  <Link to={`/join/${selectedVacant.qrSlug}`}>New tenant form</Link>
+                </Button>
+              )}
+              <Button asChild>
+                <Link to="/caretaker/check-ins">Pending check-ins</Link>
+              </Button>
+            </div>
+          )
+        }
+      >
+        {selectedVacant && (
+          <div className="flex flex-col gap-3 text-[14px]">
+            <div className="flex items-center justify-between rounded-control border border-line bg-surface-2/60 px-3.5 py-2.5">
+              <span className="text-muted">Status</span>
+              <StatusBadge kind="bed" value={selectedVacant.bed.status} />
+            </div>
+            <div className="flex items-center justify-between rounded-control border border-line bg-surface-2/60 px-3.5 py-2.5">
+              <span className="text-muted">Monthly rent</span>
+              <span className="font-semibold text-ink">
+                <Money paise={selectedVacant.bed.base_rent_paise} />
+                <span className="font-normal text-muted">/mo</span>
+              </span>
+            </div>
+            {selectedVacant.qrSlug && (
+              <div className="flex items-center justify-between gap-2 rounded-control border border-line bg-surface-2/60 px-3.5 py-2.5">
+                <span className="text-muted">Share join link</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    const url = `${window.location.origin}/join/${selectedVacant.qrSlug}`
+                    void navigator.clipboard?.writeText(url)
+                    showToast('Join link copied')
+                  }}
+                >
+                  Copy link
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+      </Sheet>
     </div>
   )
 }

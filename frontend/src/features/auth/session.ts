@@ -5,6 +5,7 @@ export type Membership = components['schemas']['Membership']
 export type TokenResponse = components['schemas']['TokenResponse']
 
 export const TOKEN_STORAGE_KEY = 'pgcrm_access_token'
+export const REFRESH_TOKEN_STORAGE_KEY = 'pgcrm_refresh_token'
 export const EXPIRES_AT_STORAGE_KEY = 'pgcrm_expires_at'
 export const ME_STORAGE_KEY = 'pgcrm_me'
 export const ORG_STORAGE_KEY = 'pgcrm_org_id'
@@ -72,6 +73,9 @@ export function saveTokenResponse(res: TokenResponse): AuthSession {
 
   if (storage) {
     storage.setItem(TOKEN_STORAGE_KEY, res.access_token)
+    if (res.refresh_token) {
+      storage.setItem(REFRESH_TOKEN_STORAGE_KEY, res.refresh_token)
+    }
     storage.setItem(EXPIRES_AT_STORAGE_KEY, String(expiresAt))
     storage.setItem(ME_STORAGE_KEY, JSON.stringify(res.me))
     if (orgId) {
@@ -109,6 +113,7 @@ export function clearStoredSession(): void {
   const storage = getStorage()
   if (!storage) return
   storage.removeItem(TOKEN_STORAGE_KEY)
+  storage.removeItem(REFRESH_TOKEN_STORAGE_KEY)
   storage.removeItem(EXPIRES_AT_STORAGE_KEY)
   storage.removeItem(ME_STORAGE_KEY)
   storage.removeItem(ORG_STORAGE_KEY)
