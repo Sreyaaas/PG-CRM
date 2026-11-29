@@ -32,6 +32,8 @@ All the anti-theft rules are enforced **inside Postgres**, so no API bug can byp
 | `*_payment_flag_reason.sql` | `payments.flag_reason`: the owner's reason for flagging (BE-44). `app.payments_guard` clears it on insert and lets it change only together with `status = 'flagged'` (>= 3 chars); everything else unchanged |
 | `*_idempotency_keys.sql` | `idempotency_keys` (BE-32): stored responses for `Idempotency-Key` retries of POST /payments, /expenses, /cash/handovers. RLS: each user sees and inserts only their own keys in the current org (not even the owner sees others'); SELECT + INSERT only (no UPDATE / DELETE grant); `created_at` forced to `now()`. Not business data, so no audit trigger; a cleanup job may delete keys older than 7 days later |
 | `*_stays_active_bed.sql` | `app.stays_active_bed_guard`: an open stay (reserved / active / on notice) can only go on an active bed (PC003), so a resident can't be checked into a switched-off bed that the bed board hides; `app.stays_guard` unchanged |
+| `*_discount_onboarding_link.sql` | `discount_requests.onboarding_request_id`: the check-in request a discount was asked for (composite FK, same building; immutable like the rest of the request) so any phone can finish that check-in |
+| `*_push_subscriptions.sql` | `push_subscriptions` (Web Push devices): RLS own rows only, SELECT + DELETE grants; `api.push_subscribe` registers (moves a shared device to the current user), `api.push_targets_for_discount` picks who to notify (owners on a request, the requester on a decision) so nobody reads others' endpoints, `api.push_forget` drops gone endpoints |
 
 The tests in `backend/tests/test_db_rules.py` are the executable spec for these rules.
 
