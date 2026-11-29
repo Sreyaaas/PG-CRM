@@ -391,10 +391,11 @@ describe('install and update prompts', () => {
     expect(screen.queryByText(/Install NivasOS/)).not.toBeInTheDocument()
   })
 
-  test('the update toast offers "Reload to update"', () => {
+  test('the update toast offers "Update now"', () => {
     const onReload = vi.fn()
     render(<UpdatePrompt onReload={onReload} onDismiss={() => {}} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Reload to update' }))
+    expect(screen.getByText('New version ready')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Update now' }))
     expect(onReload).toHaveBeenCalled()
   })
 })

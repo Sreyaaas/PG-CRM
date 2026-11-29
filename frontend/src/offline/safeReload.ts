@@ -1,7 +1,8 @@
 /**
- * A new version of the app is active and the page should reload, but not while someone is mid-way through
- * something: logging a payment in a sheet, typing in a field, or on a half-filled form page. Reloading then would
- * throw their input away.
+ * A new version of the app is ready. It is offered ("Update now"); it never reloads in front of the user. If they
+ * don't tap it, it applies itself the next time the app goes to the background, but only when nothing would be
+ * lost: no open sheet, no field being typed in, no half-filled form. (A caretaker switching to the bank app to copy
+ * a UTR mid-payment must come back to the same form.)
  */
 export function isUserBusy(doc: Document = document, path: string = window.location.pathname): boolean {
   if (doc.querySelector('[role="dialog"][aria-modal="true"]')) return true
@@ -27,41 +28,20 @@ export function isUserBusy(doc: Document = document, path: string = window.locat
 }
 
 /**
- * Reload now if the user isn't busy; otherwise as soon as they are done (checked every few seconds) or when they
- * switch away from the app. Returns a function that cancels the wait.
+ * Apply the update when the user leaves the app (it goes to the background) and nothing would be lost. Returns a
+ * function that stops waiting.
  */
-export function reloadWhenIdle(
+export function reloadWhenAway(
   reload: () => void = () => window.location.reload(),
-  opts: { intervalMs?: number; busy?: () => boolean } = {},
+  opts: { busy?: () => boolean } = {},
 ): () => void {
   const busy = opts.busy ?? (() => isUserBusy())
-  if (!busy()) {
-    reload()
-    return () => {}
-  }
-  let done = false
-  const finish = () => {
-    if (done) return
-    done = true
-    cleanup()
-    reload()
-  }
   const onVisibility = () => {
-    if (document.visibilityState === 'hidden') finish()
-  }
-  let idleChecks = 0
-  const timer = window.setInterval(() => {
-    // Two quiet checks in a row, so closing one sheet to open the next doesn't trigger it.
-    idleChecks = busy() ? 0 : idleChecks + 1
-    if (idleChecks >= 2) finish()
-  }, opts.intervalMs ?? 3000)
-  function cleanup() {
-    window.clearInterval(timer)
-    document.removeEventListener('visibilitychange', onVisibility)
+    if (document.visibilityState === 'hidden' && !busy()) {
+      document.removeEventListener('visibilitychange', onVisibility)
+      reload()
+    }
   }
   document.addEventListener('visibilitychange', onVisibility)
-  return () => {
-    done = true
-    cleanup()
-  }
+  return () => document.removeEventListener('visibilitychange', onVisibility)
 }

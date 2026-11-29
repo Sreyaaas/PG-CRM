@@ -6,7 +6,7 @@ import { ToastProvider } from '@/components/Toast'
 import { AuthProvider } from '@/features/auth/AuthContext'
 import { ORG_STORAGE_KEY, TOKEN_STORAGE_KEY } from '@/features/auth/session'
 import { applyAppearance, loadAppearance, TEXT_SIZE_STORAGE_KEY } from '@/features/settings/appearance'
-import { isUserBusy, reloadWhenIdle } from '@/offline/safeReload'
+import { isUserBusy, reloadWhenAway } from '@/offline/safeReload'
 import { AppRouter } from '@/routes/AppRouter'
 import { deskItems } from './deskItems'
 import type { BoardBedWithRoom } from './useBoards'
@@ -53,7 +53,6 @@ describe('Today at the desk', () => {
 describe('Update reload waits for the user', () => {
   afterEach(() => {
     document.body.innerHTML = ''
-    vi.useRealTimers()
   })
 
   test('busy while a sheet is open, a field is focused or a form has unsaved input', () => {
@@ -72,22 +71,27 @@ describe('Update reload waits for the user', () => {
     expect(isUserBusy(document, '/owner/properties/new')).toBe(true)
   })
 
-  test('reloads at once when idle, otherwise after two quiet checks', () => {
-    vi.useFakeTimers()
+  test('never reloads in front of the user; applies when they leave the app with nothing unsaved', () => {
     const reload = vi.fn()
-    reloadWhenIdle(reload, { busy: () => false })
-    expect(reload).toHaveBeenCalledTimes(1)
-
     let busy = true
-    const later = vi.fn()
-    reloadWhenIdle(later, { busy: () => busy, intervalMs: 1000 })
-    vi.advanceTimersByTime(5000)
-    expect(later).not.toHaveBeenCalled()
+    const setHidden = (hidden: boolean) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }
+    const stop = reloadWhenAway(reload, { busy: () => busy })
+    expect(reload).not.toHaveBeenCalled()
+
+    setHidden(true) // switched to the bank app mid-payment: keep the form
+    expect(reload).not.toHaveBeenCalled()
+    setHidden(false)
+
     busy = false
-    vi.advanceTimersByTime(1000)
-    expect(later).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(1000)
-    expect(later).toHaveBeenCalledTimes(1)
+    setHidden(true)
+    expect(reload).toHaveBeenCalledTimes(1)
+    setHidden(false)
+    setHidden(true)
+    expect(reload).toHaveBeenCalledTimes(1) // only once
+    stop()
   })
 })
 
