@@ -32,6 +32,7 @@ import { LedgerPage } from '@/features/dues/LedgerPage'
 import { ExpensesPage } from '@/features/expenses/ExpensesPage'
 import { LogExpensePage } from '@/features/expenses/LogExpensePage'
 import { SettlementPage } from '@/features/settlement/SettlementPage'
+import { ActivityPage } from '@/features/activity/ActivityPage'
 
 export function AppRouter() {
   return (
@@ -69,6 +70,7 @@ export function AppRouter() {
         <Route path="expenses/new" element={<LogExpensePage />} />
         <Route path="residents/:residentId/settlement/:stayId" element={<SettlementPage />} />
         <Route path="more" element={<OwnerMorePage />} />
+        <Route path="activity" element={<ActivityPage />} />
         <Route path="staff" element={<StaffPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>

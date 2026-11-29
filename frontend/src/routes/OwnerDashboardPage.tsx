@@ -1,5 +1,4 @@
 import { CollectionCard } from '@/features/dashboard/CollectionCard'
-import { RecentActivityCard } from '@/features/dashboard/RecentActivityCard'
 import { OpenComplaintsCard } from '@/features/complaints/OpenComplaintsCard'
 import { useEffect, useMemo, useState } from 'react'
 import {
@@ -46,6 +45,8 @@ import { usePropertiesQuery } from '@/features/properties/api'
 import { isHomeReport, useHomeQuery } from '@/features/home/api'
 import { SetupChecklist } from '@/features/home/SetupChecklist'
 import { TodayAtDeskCard } from '@/features/home/TodayAtDeskCard'
+import { SearchBar } from '@/features/search/GlobalSearch'
+import { LatestActivityLine, OwnerQuickLinks } from '@/features/home/QuickLinks'
 
 export function OwnerDashboardPage({
   section = 'Today',
@@ -146,6 +147,8 @@ export function OwnerDashboardPage({
         }
       />
 
+      {isHome && <SearchBar />}
+
       {isHome && home?.setup && <SetupChecklist steps={home.setup} firstPropertyId={properties[0]?.id} />}
 
       {isHome && !loading && (
@@ -182,22 +185,8 @@ export function OwnerDashboardPage({
         </section>
       )}
 
-      {isHome && (
-        <section aria-label="Quick actions" className="flex flex-wrap gap-2">
-          <Button asChild size="sm" variant="secondary">
-            <Link to="/owner/beds">Bed board</Link>
-          </Button>
-          <Button asChild size="sm" variant="secondary">
-            <Link to="/owner/money">Dues &amp; rent</Link>
-          </Button>
-          <Button asChild size="sm" variant="secondary">
-            <Link to="/owner/check-ins">Check-ins</Link>
-          </Button>
-          <Button asChild size="sm" variant="secondary">
-            <Link to="/owner/expenses">Expenses</Link>
-          </Button>
-        </section>
-      )}
+      {isHome && <OwnerQuickLinks home={home} />}
+      {isHome && <LatestActivityLine />}
 
       {isHome && (
         <section aria-label="Summary">
@@ -430,7 +419,6 @@ export function OwnerDashboardPage({
         <div className="flex min-w-0 flex-col gap-6">
         {isHome && dashboard && <AttentionCard attention={dashboard.attention} />}
         {isHome && <OpenComplaintsCard base="/owner" showProperty={(properties?.length ?? 0) > 1} />}
-        {isHome && <RecentActivityCard />}
         {isHome &&
           (!pendingQuery.isLoading && pending.length === 0 ? (
             <QuietEmptySection

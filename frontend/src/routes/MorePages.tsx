@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ChevronRight, Contact, FileCheck2, HandCoins, MessageSquareWarning, Receipt, Settings } from 'lucide-react'
+import { ChevronRight, Contact, FileCheck2, HandCoins, History, MessageSquareWarning, Receipt, Settings } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { CARETAKER_NAV, OWNER_NAV } from '@/components/shells/navConfig'
 import { Card, CardList } from '@/components/ui/card'
@@ -47,6 +47,7 @@ export function OwnerMorePage() {
           { label: 'Expenses', to: '/owner/expenses', icon: <Receipt /> },
           { label: 'Match bank payments', to: '/owner/money/reconcile', icon: <FileCheck2 /> },
           { label: 'Cash in hand', to: '/owner/money/cash', icon: <HandCoins /> },
+          { label: 'Activity', to: '/owner/activity', icon: <History /> },
           { label: 'Settings', to: '/owner/settings', icon: <Settings /> },
         ]}
       />
