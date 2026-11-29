@@ -305,8 +305,33 @@ export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
                       ]
                         .filter(Boolean)
                         .join(' · ')
+                      const prop = properties.find((p) => p.id === group.beds[0]?.propertyId)
                       return (
-                        <div key={group.key} className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5">
+                        <div
+                          key={group.key}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => {
+                            if (group.beds[0]) {
+                              setSelectedVacant({
+                                bed: group.beds[0],
+                                room,
+                                qrSlug: prop?.qr_slug ?? null,
+                              })
+                            }
+                          }}
+                          onKeyDown={(e) => {
+                            if ((e.key === 'Enter' || e.key === ' ') && group.beds[0]) {
+                              e.preventDefault()
+                              setSelectedVacant({
+                                bed: group.beds[0],
+                                room,
+                                qrSlug: prop?.qr_slug ?? null,
+                              })
+                            }
+                          }}
+                          className="flex cursor-pointer items-start justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-surface-2/60 active:bg-surface-2 sm:px-5"
+                        >
                           <div className="min-w-0">
                             <div className="text-[14.5px] font-semibold text-ink">
                               {showPropertyInMeta ? `${group.propertyName} · Room ${group.roomLabel}` : `Room ${group.roomLabel}`}
@@ -314,18 +339,19 @@ export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
                             {meta && <div className="mt-0.5 text-[12.5px] text-muted">{meta}</div>}
                             <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Free beds">
                               {group.beds.map((b) => {
-                                const prop = properties.find((p) => p.id === b.propertyId)
+                                const bedProp = properties.find((p) => p.id === b.propertyId)
                                 return (
                                   <button
                                     key={b.id}
                                     type="button"
-                                    onClick={() =>
+                                    onClick={(e) => {
+                                      e.stopPropagation()
                                       setSelectedVacant({
                                         bed: b,
                                         room,
-                                        qrSlug: prop?.qr_slug ?? null,
+                                        qrSlug: bedProp?.qr_slug ?? null,
                                       })
-                                    }
+                                    }}
                                     className="rounded-chip border border-line bg-surface-2 px-2 py-0.5 text-[12.5px] font-semibold text-ink tabular-nums transition-colors hover:border-line-strong hover:bg-surface-3 cursor-pointer"
                                   >
                                     {b.label}
