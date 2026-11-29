@@ -14,7 +14,6 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { getSelectedMembership } from '@/features/auth/session'
 import { useHealthQuery } from '@/features/health/useHealthQuery'
 import { AuthLayout } from './AuthLayout'
-import { normalizeIndianMobile, PHONE_INPUT_MAX_LENGTH } from '@/lib/phone'
 
 const loginSchema = z.object({
   phone: z
@@ -24,10 +23,6 @@ const loginSchema = z.object({
 })
 
 type LoginFormValues = z.infer<typeof loginSchema>
-
-/** One-tap demo sign-in with the seed accounts: local development, or a demo deploy with VITE_DEMO_LOGIN=true.
- * Never on a real deployment, where those accounts don't exist and the buttons would only confuse people. */
-const SHOW_DEMO_LOGIN = import.meta.env.DEV || import.meta.env.VITE_DEMO_LOGIN === 'true'
 
 export function LoginPage() {
   const { session, membership, loginWithToken } = useAuth()
@@ -92,7 +87,7 @@ export function LoginPage() {
       footer={
         <>
           New PG owner?{' '}
-          <Link to="/signup" className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4">
+          <Link to="/signup" className="inline-flex min-h-11 items-center font-semibold text-[#0A0A0A] underline underline-offset-4">
             Create organization
           </Link>
           {healthData && (
@@ -117,11 +112,11 @@ export function LoginPage() {
             inputMode="numeric"
             autoComplete="tel-national"
             enterKeyHint="next"
-            maxLength={PHONE_INPUT_MAX_LENGTH}
+            maxLength={10}
             placeholder="9876543210"
             aria-invalid={errors.phone ? true : undefined}
             className="tabular-nums"
-            {...register('phone', { setValueAs: normalizeIndianMobile })}
+            {...register('phone')}
           />
         </Field>
 
@@ -136,36 +131,16 @@ export function LoginPage() {
           />
         </Field>
 
-        <Button type="submit" size="lg" block disabled={loginMutation.isPending} className="mt-2">
+        <Button
+          type="submit"
+          size="lg"
+          block
+          disabled={loginMutation.isPending}
+          className="mt-2 rounded-full bg-[#0A0A0A] text-white hover:bg-[#27272A]"
+        >
           {loginMutation.isPending ? 'Signing in…' : 'Sign in'}
         </Button>
       </form>
-
-      {SHOW_DEMO_LOGIN && (
-        <div className="mt-6 border-t border-line pt-4">
-          <p className="mb-2.5 text-center text-[12px] font-medium text-muted">Quick Access</p>
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={loginMutation.isPending}
-            onClick={() => loginMutation.mutate({ phone: '9000000001', password: 'devpass123' })}
-          >
-            Owner
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={loginMutation.isPending}
-            onClick={() => loginMutation.mutate({ phone: '9000000002', password: 'devpass123' })}
-          >
-            Caretaker
-          </Button>
-        </div>
-        </div>
-      )}
     </AuthLayout>
   )
 }

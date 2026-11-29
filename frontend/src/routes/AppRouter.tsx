@@ -5,12 +5,14 @@ import { ApprovalsPage } from '@/features/approvals/ApprovalsPage'
 import { CheckInDetailPage } from '@/features/checkins/CheckInDetailPage'
 import { CheckInsPage } from '@/features/checkins/CheckInsPage'
 import { LoginPage } from './LoginPage'
+import { LandingPage } from './LandingPage'
+import { PrivacyPolicyPage } from './PrivacyPolicyPage'
 import { OrgPickerPage } from './OrgPickerPage'
 import { OwnerDashboardPage } from './OwnerDashboardPage'
 import { CaretakerMorePage, OwnerMorePage } from './MorePages'
 import { StaffPage } from '@/features/staff/StaffPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
-import { CaretakerLayoutRoute, OwnerLayoutRoute, RoleRedirect } from './ProtectedRoutes'
+import { CaretakerLayoutRoute, OwnerLayoutRoute } from './ProtectedRoutes'
 import { PropertiesListPage } from '@/features/properties/PropertiesListPage'
 import { PropertyDetailPage } from '@/features/properties/PropertyDetailPage'
 import { PropertyCreatePage, PropertyEditPage } from '@/features/properties/PropertyFormPage'
@@ -37,7 +39,8 @@ import { ActivityPage } from '@/features/activity/ActivityPage'
 export function AppRouter() {
   return (
     <Routes>
-      <Route path="/" element={<RoleRedirect />} />
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/privacy" element={<PrivacyPolicyPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/select-org" element={<OrgPickerPage />} />
