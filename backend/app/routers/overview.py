@@ -38,34 +38,54 @@ _RESIDENTS = """
            WHEN 'moved_out' THEN s.id IS NULL
            ELSE true
          END
-     AND (%(q)s::text IS NULL
-          OR r.full_name ILIKE %(q)s ESCAPE '\\'
-          OR r.phone LIKE %(q)s ESCAPE '\\'
-          OR rm.label ILIKE %(q)s ESCAPE '\\'
-          OR b.label ILIKE %(q)s ESCAPE '\\')
-   ORDER BY p.name, rm.label NULLS LAST, b.label NULLS LAST, r.full_name, r.id
+     AND NOT EXISTS (
+           -- Every word typed must match something: "sid jain", "102 sid", or 4+ digits of the phone.
+           SELECT 1 FROM unnest(%(words)s::text[]) AS w(pat)
+            WHERE NOT (r.full_name ILIKE w.pat ESCAPE '\\'
+                       OR coalesce(rm.label ILIKE w.pat ESCAPE '\\', false)  -- moved out: no room or bed
+                       OR coalesce(b.label ILIKE w.pat ESCAPE '\\', false)
+                       OR (length(regexp_replace(w.pat, '\\D', '', 'g')) >= 4
+                           AND regexp_replace(r.phone, '\\D', '', 'g')
+                               LIKE '%%' || regexp_replace(w.pat, '\\D', '', 'g') || '%%')))
+   ORDER BY
+     -- When searching, closest names first: the name starts with the first word typed, then a word in it does.
+     CASE WHEN %(prefix)s::text IS NULL THEN 0
+          WHEN r.full_name ILIKE %(prefix)s ESCAPE '\\' THEN 0
+          WHEN r.full_name ILIKE '%% ' || %(prefix)s ESCAPE '\\' THEN 1
+          ELSE 2 END,
+     p.name, rm.label NULLS LAST, b.label NULLS LAST, r.full_name, r.id
    LIMIT %(limit)s
 """
 
 
-def _like(q: str | None) -> str | None:
-    q = (q or "").strip()
+def _escape(q: str) -> str:
+    return q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _search_params(q: str | None) -> dict:
+    """The words of the search as LIKE patterns (wildcards the user types match literally), plus a prefix pattern
+    that ranks names starting with the first word typed first."""
+    q = " ".join((q or "").split())
     if not q:
-        return None
-    return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        return {"words": [], "prefix": None}
+    words = q.split(" ")
+    return {"words": [f"%{_escape(w)}%" for w in words], "prefix": f"{_escape(words[0])}%"}
 
 
 @router.get("/residents", response_model=list[ResidentListRow])
 def list_residents(
     ctx: Org,
-    q: Annotated[str | None, Query(max_length=80, description="Name, phone digits, room or bed label")] = None,
+    q: Annotated[
+        str | None,
+        Query(max_length=80, description="Words of a name, room or bed, or 4+ phone digits; every word must match"),
+    ] = None,
     property_id: UUID | None = None,
     status: Annotated[ResidentListStatus, Query(description="Default: everyone with an open stay")] = "current",
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
 ) -> list[ResidentListRow]:
     """Residents with their current bed and what they owe, sorted by building, room and bed."""
     with ctx.tx() as cur:
-        cur.execute(_RESIDENTS, {"property_id": property_id, "status": status, "q": _like(q), "limit": limit})
+        cur.execute(_RESIDENTS, {"property_id": property_id, "status": status, "limit": limit, **_search_params(q)})
         return [ResidentListRow(**r) for r in cur.fetchall()]
 
 

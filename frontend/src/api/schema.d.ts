@@ -9421,7 +9421,7 @@ export interface operations {
     list_residents_api_v1_residents_get: {
         parameters: {
             query?: {
-                /** @description Name, phone digits, room or bed label */
+                /** @description Words of a name, room or bed, or 4+ phone digits; every word must match */
                 q?: string | null;
                 property_id?: string | null;
                 /** @description Default: everyone with an open stay */

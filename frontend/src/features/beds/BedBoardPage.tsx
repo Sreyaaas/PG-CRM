@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { DateText } from '@/components/DateText'
@@ -117,8 +117,9 @@ function RoomRow({
 }) {
   return (
     <section
+      id={`room-${room.id}`}
       aria-label={`Room ${room.label}`}
-      className="rounded-card border border-line bg-surface px-4 py-3.5 shadow-sm sm:px-5"
+      className="scroll-mt-24 rounded-card border border-line bg-surface px-4 py-3.5 shadow-sm transition-shadow duration-500 data-[flash=true]:ring-2 data-[flash=true]:ring-accent sm:px-5"
     >
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-baseline gap-2">
@@ -155,7 +156,7 @@ function RoomRow({
 export function BedBoardPage() {
   const { membership } = useAuth()
   const { propertyId: routePropertyId } = useParams<{ propertyId: string }>()
-  const { pathname } = useLocation()
+  const { pathname, key: locationKey } = useLocation()
   const navigate = useNavigate()
   const isOwner = pathname.startsWith('/owner')
 
@@ -173,6 +174,20 @@ export function BedBoardPage() {
   })
   const [floorFilter, setFloorFilter] = useState<number | 'all'>('all')
   const [acFilter, setAcFilter] = useState<AcFilter>('all')
+
+  // Opened from search (?property=…&room=…): show that building with nothing filtered out, then scroll to the room.
+  const propertyParam = searchParams.get('property')
+  const focusRoomId = searchParams.get('room')
+  const [seenNavigation, setSeenNavigation] = useState<string | null>(null)
+  if (propertyParam && locationKey !== seenNavigation) {
+    setSeenNavigation(locationKey)
+    setSelectedPropertyId(propertyParam)
+    if (focusRoomId) {
+      setFilter('all')
+      setFloorFilter('all')
+      setAcFilter('all')
+    }
+  }
   const [selectedVacant, setSelectedVacant] = useState<{ bed: BoardBed; room: BoardRoom } | null>(null)
   const rolePrefix = isOwner ? '/owner' : '/caretaker'
   const { showToast } = useToast()
@@ -190,6 +205,17 @@ export function BedBoardPage() {
   const rooms = useMemo(() => boardQuery.data ?? [], [boardQuery.data])
 
   const counts = useMemo(() => countBeds(rooms), [rooms])
+
+  const focusedFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (!focusRoomId || !boardQuery.data || focusedFor.current === locationKey) return
+    const el = document.getElementById(`room-${focusRoomId}`)
+    if (!el) return
+    focusedFor.current = locationKey
+    el.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    el.dataset.flash = 'true'
+    window.setTimeout(() => delete el.dataset.flash, 2400)
+  }, [focusRoomId, boardQuery.data, locationKey])
 
   const floors = useMemo(() => {
     const set = new Set<number>()

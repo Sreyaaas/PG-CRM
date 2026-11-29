@@ -21,6 +21,7 @@ import { TodayAtDeskCard } from '@/features/home/TodayAtDeskCard'
 import { addCounts, greeting, useBoards, type BoardBedWithRoom } from '@/features/home/useBoards'
 import { usePropertiesQuery } from '@/features/properties/api'
 import { cn } from '@/lib/utils'
+import { SearchBar } from '@/features/search/GlobalSearch'
 
 const DISCOUNT_STATUS: Record<'pending' | 'approved' | 'rejected', { label: string; tone: Tone }> = {
   pending: { label: 'Pending', tone: 'warning' },
@@ -121,6 +122,8 @@ export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
         title={section === 'Home' ? greeting(session?.me.full_name) : section}
         description={selectedPropName ?? (properties.length === 1 ? properties[0].name : membership?.organization_name)}
       />
+
+      {section === 'Home' && <SearchBar />}
 
       {multi && (
         <div role="group" aria-label="Property filter" className="flex flex-wrap gap-2">

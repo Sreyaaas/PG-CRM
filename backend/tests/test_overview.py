@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from conftest import World, api_client
+from conftest import World, api_client, as_user
 from test_dashboard import _bed, _h, _notice, _resident, _stay, _today
 
 client = api_client()
@@ -71,6 +71,28 @@ def test_residents_list_filters_searches_and_scopes(w):
 
     ct = client.get("/api/v1/residents", params={"status": "all"}, headers=w.ct_b_h).json()
     assert {x["full_name"] for x in ct} == {"Priya_Shah"}
+
+
+def test_residents_search_matches_every_word_phone_digits_and_ranks_names(w):
+    sid = _resident(w, w.prop_a, "Siddharth Jain")
+    _stay(w, w.prop_a, w.bed_a1, sid)
+    _resident(w, w.prop_a, "Jaideep Sid")  # moved out (no stay)
+    with as_user(w.owner, w.org) as cur:
+        cur.execute("UPDATE residents SET phone = '9845012345' WHERE id = %s", (sid,))
+
+    def names(q, status="all"):
+        res = client.get("/api/v1/residents", params={"q": q, "status": status}, headers=w.owner_h)
+        assert res.status_code == 200, res.text
+        return [x["full_name"] for x in res.json()]
+
+    assert names("sid") == ["Siddharth Jain", "Jaideep Sid"]  # name starting with it ranks above a later word
+    assert names("sid jain") == ["Siddharth Jain"]  # every word must match
+    assert names("jain 101") == ["Siddharth Jain"]  # a name word plus the room
+    assert names("12345") == ["Siddharth Jain"]  # last digits of the phone
+    assert names("98450 12345") == ["Siddharth Jain"]  # phone typed with a space
+    assert "Siddharth Jain" not in names("123")  # under 4 digits never matches a phone
+    assert names("jaideep", status="current") == []  # moved out
+    assert names("sid xyz") == []
 
 
 def test_home_report_counts_and_owner_setup(w):
