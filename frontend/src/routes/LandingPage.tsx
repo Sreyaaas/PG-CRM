@@ -615,7 +615,7 @@ export function LandingPage() {
       <footer
         className="relative overflow-hidden bg-[#0E2F26] text-white"
         style={{
-          backgroundImage: 'url(/footer-hills.png)',
+          backgroundImage: 'url(/footer-art.png)',
           backgroundSize: 'cover',
           backgroundPosition: 'center bottom',
         }}
