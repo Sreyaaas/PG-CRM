@@ -70,8 +70,9 @@ function writeRecent(userId: string | undefined, list: Recent[]) {
 
 /* ---------- entry points ---------- */
 
-/** Search icon for the top bar. Ctrl/Cmd+K or "/" opens it on a keyboard; so does the home screen's search bar. */
-export function SearchButton({ base }: { base: Base }) {
+/** Search icon for the top bar. Ctrl/Cmd+K or "/" opens it on a keyboard; so does the home screen's search bar,
+ * which is why the icon can be hidden there (`showIcon`) while search itself stays available. */
+export function SearchButton({ base, showIcon = true }: { base: Base; showIcon?: boolean }) {
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -95,15 +96,17 @@ export function SearchButton({ base }: { base: Base }) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Search residents, rooms and complaints"
-        title="Search (Ctrl+K)"
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink active:bg-surface-2 [&_svg]:size-5"
-      >
-        <Search aria-hidden="true" />
-      </button>
+      {showIcon && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Search residents, rooms and complaints"
+          title="Search (Ctrl+K)"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface-2 hover:text-ink active:bg-surface-2 [&_svg]:size-5"
+        >
+          <Search aria-hidden="true" />
+        </button>
+      )}
       {open && <SearchSheet base={base} onClose={() => setOpen(false)} />}
     </>
   )

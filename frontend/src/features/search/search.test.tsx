@@ -95,7 +95,7 @@ describe('Global search', () => {
 
   test('finds residents by name or bed, rooms by number, and open complaints only', async () => {
     renderApp()
-    fireEvent.click(await screen.findByRole('button', { name: 'Search residents, rooms and complaints' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Search name, phone or room' }))
     const dialog = await screen.findByRole('dialog', { name: 'Search' })
     const input = within(dialog).getByRole('combobox', { name: 'Search residents, rooms and complaints' })
 
@@ -117,16 +117,31 @@ describe('Global search', () => {
     expect(await within(dialog).findByText('Nothing matches “leak”.')).toBeInTheDocument()
   })
 
+  test('one search per screen: home and Residents use their own box, the top-bar icon shows everywhere else', async () => {
+    renderApp()
+    expect(await screen.findByRole('button', { name: 'Search name, phone or room' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Search residents, rooms and complaints' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getAllByRole('link', { name: /^More$/ })[0])
+    expect(await screen.findByRole('button', { name: 'Search residents, rooms and complaints' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Search name, phone or room' })).not.toBeInTheDocument()
+
+    // Residents has its own filter box, so no icon there either.
+    fireEvent.click(screen.getAllByRole('link', { name: /^People$/ })[0])
+    expect(await screen.findByRole('searchbox', { name: 'Filter residents by name or bed' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Search residents, rooms and complaints' })).not.toBeInTheDocument()
+  })
+
   test('Ctrl+K opens search from anywhere', async () => {
     renderApp()
-    await screen.findByRole('button', { name: 'Search residents, rooms and complaints' })
+    await screen.findByRole('button', { name: 'Search name, phone or room' })
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     expect(await screen.findByRole('dialog', { name: 'Search' })).toBeInTheDocument()
   })
 
   async function openSearch() {
     renderApp()
-    fireEvent.click(await screen.findByRole('button', { name: 'Search residents, rooms and complaints' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Search name, phone or room' }))
     const dialog = await screen.findByRole('dialog', { name: 'Search' })
     const input = within(dialog).getByRole('combobox', { name: 'Search residents, rooms and complaints' })
     return { dialog, input }

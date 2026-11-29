@@ -162,6 +162,10 @@ export function TopBar({
   account: ShellAccount
   className?: string
 }) {
+  const { pathname } = useLocation()
+  const path = pathname.replace(/\/+$/, '')
+  // Screens with their own search box (home's search bar, the residents list filter) skip the icon.
+  const hasOwnSearch = path === homeTo || path === `${homeTo}/residents`
   return (
     <header
       className={cn(
@@ -174,7 +178,8 @@ export function TopBar({
           <BrandMark size="sm" />
           <span className="truncate text-[15px] font-semibold tracking-[-0.01em] text-ink">{orgName}</span>
         </Link>
-        <SearchButton base={homeTo === '/owner' ? '/owner' : '/caretaker'} />
+        {/* One search per screen: the icon shows wherever the screen has no search box of its own. */}
+        <SearchButton base={homeTo === '/owner' ? '/owner' : '/caretaker'} showIcon={!hasOwnSearch} />
         <ThemeToggle />
         <AccountMenu account={account} />
       </div>
