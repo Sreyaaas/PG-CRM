@@ -92,6 +92,16 @@ describe('UX redesign', () => {
     expect(await within(card).findByText('Priya Nair')).toBeInTheDocument()
   })
 
+  test("caretaker's Expenses page never asks for the owner-only staff list (no 'no access' message)", async () => {
+    renderAt('/caretaker/expenses')
+    expect(await screen.findByRole('heading', { name: 'Expenses' })).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 300))
+    const calls = vi.mocked(globalThis.fetch).mock.calls.map(([input]) => new URL((input as Request).url).pathname)
+    expect(calls).toContain('/api/v1/expenses')
+    expect(calls).not.toContain('/api/v1/staff')
+    expect(screen.queryByText("You don't have access to this")).not.toBeInTheDocument()
+  })
+
   test('setup checklist shows progress, points at the next step, and hides once required steps are done', () => {
     const steps = [
       { key: 'property' as const, label: 'Add your first building', done: true, optional: false },

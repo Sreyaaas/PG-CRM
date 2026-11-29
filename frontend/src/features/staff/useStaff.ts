@@ -12,11 +12,14 @@ export function useOrgId(): string {
   return membership?.org_id ?? ''
 }
 
+/** Owner only (the API refuses caretakers with 403, which showed "You don't have access" on their Expenses page):
+ * for a caretaker this never calls the API and returns no data. */
 export function useStaffQuery() {
-  const orgId = useOrgId()
+  const { membership } = useAuth()
+  const orgId = membership?.org_id ?? ''
   return useQuery({
     queryKey: ['staff', orgId],
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && membership?.role === 'owner',
     retry: false,
     queryFn: async () => {
       const { data } = await apiClient.GET('/api/v1/staff', {
