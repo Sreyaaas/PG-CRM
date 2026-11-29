@@ -288,6 +288,16 @@ class BedBoard(BaseModel):
     rooms: list[BoardRoom]
 
 
+class PropertyBoard(BaseModel):
+    id: UUID
+    name: str
+    rooms: list[BoardRoom]
+
+
+class OrgBedBoard(BaseModel):
+    properties: list[PropertyBoard] = Field(description="Buildings the caller can see, by name")
+
+
 class StaffCreate(BaseModel):
     model_config = {"extra": "forbid"}
 
@@ -1349,3 +1359,58 @@ class ErrorDetail(BaseModel):
 
 class ErrorResponse(BaseModel):
     error: ErrorDetail
+
+
+ResidentListStatus = Literal["current", "on_notice", "moved_out", "all"]
+
+
+class ResidentListRow(BaseModel):
+    """One resident for lists and search. No KYC fields: open GET /residents/{id} for those."""
+
+    id: UUID
+    full_name: str
+    phone: str
+    property_id: UUID
+    property_name: str
+    stay_id: UUID | None = Field(description="Open stay (reserved, active or on notice); null after move-out")
+    stay_status: Literal["reserved", "active", "on_notice"] | None
+    stay_type: Literal["monthly", "short_term"] | None
+    room_label: str | None
+    bed_label: str | None
+    rent_paise: int | None
+    check_in_date: date | None
+    expected_vacate_date: date | None
+    outstanding_paise: int = Field(description="Non-void invoices minus non-void payments, never below 0 (as /dues)")
+
+
+class HomeBeds(BaseModel):
+    total: int = Field(description="Active beds")
+    vacant: int
+    reserved: int
+    occupied: int
+    on_notice: int
+
+
+class SetupStep(BaseModel):
+    key: Literal["property", "rooms", "upi", "resident", "caretaker"]
+    label: str
+    done: bool
+    optional: bool
+
+
+class HomeReport(BaseModel):
+    """The home screen report in one request. Every count matches the list the home screen links to; RLS scopes
+    everything to the caller's buildings."""
+
+    role: Literal["owner", "caretaker"]
+    beds: HomeBeds
+    pending_checkins: int = Field(description="GET /onboarding-requests?status=pending")
+    dues_count: int = Field(description="Rows of GET /dues")
+    dues_paise: int
+    overdue_count: int = Field(description="Rows of GET /dues with days_overdue > 0")
+    overdue_paise: int
+    open_complaints: int = Field(description="Complaints not resolved")
+    moving_out_soon: int = Field(description="Stays on notice leaving within 14 days (IST), overstays included")
+    pending_discounts: int = Field(description="GET /discount-requests?status=pending")
+    cash_in_hand_paise: int = Field(description="Owner: all caretakers. Caretaker: their own")
+    setup: list[SetupStep] | None = Field(description="Owner only: first-run checklist, computed from data")

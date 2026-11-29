@@ -1774,6 +1774,114 @@
         }
       }
     },
+    "/api/v1/bed-board": {
+      "get": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Org Bed Board",
+        "description": "Every building the caller can see (RLS: caretakers get their assigned buildings) with its bed board, in one\nrequest. `property_id` narrows it to one building (an empty list if it isn't visible).",
+        "operationId": "org_bed_board_api_v1_bed_board_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "property_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Property Id"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Organization the request acts on",
+              "title": "X-Org-Id"
+            },
+            "description": "Organization the request acts on"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgBedBoard"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/v1/staff": {
       "get": {
         "tags": [
@@ -6889,6 +6997,258 @@
         }
       }
     },
+    "/api/v1/residents": {
+      "get": {
+        "tags": [
+          "overview"
+        ],
+        "summary": "List Residents",
+        "description": "Residents with their current bed and what they owe, sorted by building, room and bed.",
+        "operationId": "list_residents_api_v1_residents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Name, phone digits, room or bed label",
+              "title": "Q"
+            },
+            "description": "Name, phone digits, room or bed label"
+          },
+          {
+            "name": "property_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Property Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "current",
+                "on_notice",
+                "moved_out",
+                "all"
+              ],
+              "type": "string",
+              "description": "Default: everyone with an open stay",
+              "default": "current",
+              "title": "Status"
+            },
+            "description": "Default: everyone with an open stay"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Organization the request acts on",
+              "title": "X-Org-Id"
+            },
+            "description": "Organization the request acts on"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResidentListRow"
+                  },
+                  "title": "Response List Residents Api V1 Residents Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
+    "/api/v1/home": {
+      "get": {
+        "tags": [
+          "overview"
+        ],
+        "summary": "Home",
+        "description": "Owner or caretaker. The figures on the home screen, scoped to the caller's buildings, plus the owner's\nfirst-run checklist.",
+        "operationId": "home_api_v1_home_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Organization the request acts on",
+              "title": "X-Org-Id"
+            },
+            "description": "Organization the request acts on"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeReport"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        }
+      }
+    },
     "/api/v1/expenses": {
       "post": {
         "tags": [
@@ -11152,6 +11512,130 @@
         ],
         "title": "GenerateDueResult"
       },
+      "HomeBeds": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Active beds"
+          },
+          "vacant": {
+            "type": "integer",
+            "title": "Vacant"
+          },
+          "reserved": {
+            "type": "integer",
+            "title": "Reserved"
+          },
+          "occupied": {
+            "type": "integer",
+            "title": "Occupied"
+          },
+          "on_notice": {
+            "type": "integer",
+            "title": "On Notice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "vacant",
+          "reserved",
+          "occupied",
+          "on_notice"
+        ],
+        "title": "HomeBeds"
+      },
+      "HomeReport": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "caretaker"
+            ],
+            "title": "Role"
+          },
+          "beds": {
+            "$ref": "#/components/schemas/HomeBeds"
+          },
+          "pending_checkins": {
+            "type": "integer",
+            "title": "Pending Checkins",
+            "description": "GET /onboarding-requests?status=pending"
+          },
+          "dues_count": {
+            "type": "integer",
+            "title": "Dues Count",
+            "description": "Rows of GET /dues"
+          },
+          "dues_paise": {
+            "type": "integer",
+            "title": "Dues Paise"
+          },
+          "overdue_count": {
+            "type": "integer",
+            "title": "Overdue Count",
+            "description": "Rows of GET /dues with days_overdue > 0"
+          },
+          "overdue_paise": {
+            "type": "integer",
+            "title": "Overdue Paise"
+          },
+          "open_complaints": {
+            "type": "integer",
+            "title": "Open Complaints",
+            "description": "Complaints not resolved"
+          },
+          "moving_out_soon": {
+            "type": "integer",
+            "title": "Moving Out Soon",
+            "description": "Stays on notice leaving within 14 days (IST), overstays included"
+          },
+          "pending_discounts": {
+            "type": "integer",
+            "title": "Pending Discounts",
+            "description": "GET /discount-requests?status=pending"
+          },
+          "cash_in_hand_paise": {
+            "type": "integer",
+            "title": "Cash In Hand Paise",
+            "description": "Owner: all caretakers. Caretaker: their own"
+          },
+          "setup": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SetupStep"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup",
+            "description": "Owner only: first-run checklist, computed from data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "beds",
+          "pending_checkins",
+          "dues_count",
+          "dues_paise",
+          "overdue_count",
+          "overdue_paise",
+          "open_complaints",
+          "moving_out_soon",
+          "pending_discounts",
+          "cash_in_hand_paise",
+          "setup"
+        ],
+        "title": "HomeReport",
+        "description": "The home screen report in one request. Every count matches the list the home screen links to; RLS scopes\neverything to the caller's buildings."
+      },
       "Invoice": {
         "properties": {
           "id": {
@@ -12475,6 +12959,23 @@
         "title": "OneOffInvoiceCreate",
         "description": "Owner only: a one-off charge (kind `other`), e.g. a broken-furniture fee."
       },
+      "OrgBedBoard": {
+        "properties": {
+          "properties": {
+            "items": {
+              "$ref": "#/components/schemas/PropertyBoard"
+            },
+            "type": "array",
+            "title": "Properties",
+            "description": "Buildings the caller can see, by name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "properties"
+        ],
+        "title": "OrgBedBoard"
+      },
       "Organization": {
         "properties": {
           "id": {
@@ -13020,6 +13521,33 @@
           "updated_at"
         ],
         "title": "Property"
+      },
+      "PropertyBoard": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/BoardRoom"
+            },
+            "type": "array",
+            "title": "Rooms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "rooms"
+        ],
+        "title": "PropertyBoard"
       },
       "PropertyCreate": {
         "properties": {
@@ -14093,6 +14621,157 @@
         ],
         "title": "ResidentLedger"
       },
+      "ResidentListRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "property_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Property Id"
+          },
+          "property_name": {
+            "type": "string",
+            "title": "Property Name"
+          },
+          "stay_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Id",
+            "description": "Open stay (reserved, active or on notice); null after move-out"
+          },
+          "stay_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "reserved",
+                  "active",
+                  "on_notice"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Status"
+          },
+          "stay_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "monthly",
+                  "short_term"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay Type"
+          },
+          "room_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Label"
+          },
+          "bed_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bed Label"
+          },
+          "rent_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rent Paise"
+          },
+          "check_in_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check In Date"
+          },
+          "expected_vacate_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Vacate Date"
+          },
+          "outstanding_paise": {
+            "type": "integer",
+            "title": "Outstanding Paise",
+            "description": "Non-void invoices minus non-void payments, never below 0 (as /dues)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "full_name",
+          "phone",
+          "property_id",
+          "property_name",
+          "stay_id",
+          "stay_status",
+          "stay_type",
+          "room_label",
+          "bed_label",
+          "rent_paise",
+          "check_in_date",
+          "expected_vacate_date",
+          "outstanding_paise"
+        ],
+        "title": "ResidentListRow",
+        "description": "One resident for lists and search. No KYC fields: open GET /residents/{id} for those."
+      },
       "ResidentProfileUpdate": {
         "properties": {
           "food_preference": {
@@ -14482,6 +15161,41 @@
           "suggested_net_refund_paise"
         ],
         "title": "SettlementPreview"
+      },
+      "SetupStep": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "property",
+              "rooms",
+              "upi",
+              "resident",
+              "caretaker"
+            ],
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done"
+          },
+          "optional": {
+            "type": "boolean",
+            "title": "Optional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "done",
+          "optional"
+        ],
+        "title": "SetupStep"
       },
       "SignupRequest": {
         "properties": {

@@ -715,3 +715,23 @@ def test_idempotency_keys_are_per_user_and_never_deleted(world: World):
     for change in ("DELETE FROM idempotency_keys", "UPDATE idempotency_keys SET status_code = 200"):
         with raises_sqlstate("42501"), as_user(world.caretaker_a, world.org) as cur:
             cur.execute(change)
+
+
+def test_open_stay_needs_an_active_bed(world: World, admin):
+    """A switched-off bed can't get a new resident (it would vanish from the bed board); even a superuser can't."""
+    with as_user(world.owner, world.org) as cur:
+        cur.execute("UPDATE beds SET is_active = false WHERE id = %s", (world.bed_a1,))
+    insert = """INSERT INTO stays (org_id, property_id, resident_id, bed_id, stay_type, status, rent_paise,
+                                   check_in_date)
+                VALUES (%s, %s, %s, %s, 'monthly', 'active', %s, app.today_ist())"""
+    args = (world.org, world.prop_a, world.resident_a, world.bed_a1, BASE_RENT)
+    with raises_sqlstate("PC003"), as_user(world.owner, world.org) as cur:
+        cur.execute(insert, args)
+    with raises_sqlstate("PC003"):
+        admin.execute(insert.replace("app.today_ist()", "current_date"), args)
+
+    # Turned back on, the same stay is fine.
+    with as_user(world.owner, world.org) as cur:
+        cur.execute("UPDATE beds SET is_active = true WHERE id = %s", (world.bed_a1,))
+        cur.execute(insert + " RETURNING id", args)
+        assert cur.fetchone()["id"]

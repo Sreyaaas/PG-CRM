@@ -331,6 +331,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bed-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Org Bed Board
+         * @description Every building the caller can see (RLS: caretakers get their assigned buildings) with its bed board, in one
+         *     request. `property_id` narrows it to one building (an empty list if it isn't visible).
+         */
+        get: operations["org_bed_board_api_v1_bed_board_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff": {
         parameters: {
             query?: never;
@@ -1120,6 +1141,47 @@ export interface paths {
          * @description Owner only. P&L for the period, occupancy now, and the counts that need the owner's attention now.
          */
         get: operations["dashboard_api_v1_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/residents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Residents
+         * @description Residents with their current bed and what they owe, sorted by building, room and bed.
+         */
+        get: operations["list_residents_api_v1_residents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home
+         * @description Owner or caretaker. The figures on the home screen, scoped to the caller's buildings, plus the owner's
+         *     first-run checklist.
+         */
+        get: operations["home_api_v1_home_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2488,6 +2550,79 @@ export interface components {
              */
             created: number;
         };
+        /** HomeBeds */
+        HomeBeds: {
+            /**
+             * Total
+             * @description Active beds
+             */
+            total: number;
+            /** Vacant */
+            vacant: number;
+            /** Reserved */
+            reserved: number;
+            /** Occupied */
+            occupied: number;
+            /** On Notice */
+            on_notice: number;
+        };
+        /**
+         * HomeReport
+         * @description The home screen report in one request. Every count matches the list the home screen links to; RLS scopes
+         *     everything to the caller's buildings.
+         */
+        HomeReport: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "owner" | "caretaker";
+            beds: components["schemas"]["HomeBeds"];
+            /**
+             * Pending Checkins
+             * @description GET /onboarding-requests?status=pending
+             */
+            pending_checkins: number;
+            /**
+             * Dues Count
+             * @description Rows of GET /dues
+             */
+            dues_count: number;
+            /** Dues Paise */
+            dues_paise: number;
+            /**
+             * Overdue Count
+             * @description Rows of GET /dues with days_overdue > 0
+             */
+            overdue_count: number;
+            /** Overdue Paise */
+            overdue_paise: number;
+            /**
+             * Open Complaints
+             * @description Complaints not resolved
+             */
+            open_complaints: number;
+            /**
+             * Moving Out Soon
+             * @description Stays on notice leaving within 14 days (IST), overstays included
+             */
+            moving_out_soon: number;
+            /**
+             * Pending Discounts
+             * @description GET /discount-requests?status=pending
+             */
+            pending_discounts: number;
+            /**
+             * Cash In Hand Paise
+             * @description Owner: all caretakers. Caretaker: their own
+             */
+            cash_in_hand_paise: number;
+            /**
+             * Setup
+             * @description Owner only: first-run checklist, computed from data
+             */
+            setup: components["schemas"]["SetupStep"][] | null;
+        };
         /** Invoice */
         Invoice: {
             /**
@@ -3047,6 +3182,14 @@ export interface components {
              */
             notes: string;
         };
+        /** OrgBedBoard */
+        OrgBedBoard: {
+            /**
+             * Properties
+             * @description Buildings the caller can see, by name
+             */
+            properties: components["schemas"]["PropertyBoard"][];
+        };
         /** Organization */
         Organization: {
             /**
@@ -3262,6 +3405,18 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** PropertyBoard */
+        PropertyBoard: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Rooms */
+            rooms: components["schemas"]["BoardRoom"][];
         };
         /** PropertyCreate */
         PropertyCreate: {
@@ -3634,6 +3789,52 @@ export interface components {
             whatsapp_url: string | null;
         };
         /**
+         * ResidentListRow
+         * @description One resident for lists and search. No KYC fields: open GET /residents/{id} for those.
+         */
+        ResidentListRow: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Phone */
+            phone: string;
+            /**
+             * Property Id
+             * Format: uuid
+             */
+            property_id: string;
+            /** Property Name */
+            property_name: string;
+            /**
+             * Stay Id
+             * @description Open stay (reserved, active or on notice); null after move-out
+             */
+            stay_id: string | null;
+            /** Stay Status */
+            stay_status: ("reserved" | "active" | "on_notice") | null;
+            /** Stay Type */
+            stay_type: ("monthly" | "short_term") | null;
+            /** Room Label */
+            room_label: string | null;
+            /** Bed Label */
+            bed_label: string | null;
+            /** Rent Paise */
+            rent_paise: number | null;
+            /** Check In Date */
+            check_in_date: string | null;
+            /** Expected Vacate Date */
+            expected_vacate_date: string | null;
+            /**
+             * Outstanding Paise
+             * @description Non-void invoices minus non-void payments, never below 0 (as /dues)
+             */
+            outstanding_paise: number;
+        };
+        /**
          * ResidentProfileUpdate
          * @description Owner or a caretaker of the resident's building. Partial: only the fields sent change.
          *     `submitted` / `verified` need `police_verification_date` (sent now, or already saved).
@@ -3799,6 +4000,20 @@ export interface components {
              * @description deposit - exit deduction - pending dues. Negative: the resident still owes
              */
             suggested_net_refund_paise: number;
+        };
+        /** SetupStep */
+        SetupStep: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "property" | "rooms" | "upi" | "resident" | "caretaker";
+            /** Label */
+            label: string;
+            /** Done */
+            done: boolean;
+            /** Optional */
+            optional: boolean;
         };
         /** SignupRequest */
         SignupRequest: {
@@ -5456,6 +5671,76 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    org_bed_board_api_v1_bed_board_get: {
+        parameters: {
+            query?: {
+                property_id?: string | null;
+            };
+            header: {
+                /** @description Organization the request acts on */
+                "x-org-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgBedBoard"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description Conflict */
             409: {
@@ -8900,6 +9185,149 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_residents_api_v1_residents_get: {
+        parameters: {
+            query?: {
+                /** @description Name, phone digits, room or bed label */
+                q?: string | null;
+                property_id?: string | null;
+                /** @description Default: everyone with an open stay */
+                status?: "current" | "on_notice" | "moved_out" | "all";
+                limit?: number;
+            };
+            header: {
+                /** @description Organization the request acts on */
+                "x-org-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResidentListRow"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    home_api_v1_home_get: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Organization the request acts on */
+                "x-org-id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeReport"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
             /** @description Too Many Requests */
             429: {

@@ -24,6 +24,8 @@ from app.schemas import (
     BoardResident,
     BoardRoom,
     BoardStay,
+    OrgBedBoard,
+    PropertyBoard,
     Room,
     RoomCreate,
     RoomUpdate,
@@ -139,12 +141,8 @@ def update_bed(bed_id: UUID, body: BedUpdate, ctx: Org) -> Bed | JSONResponse:
     return Bed(**bed)
 
 
-@router.get("/properties/{property_id}/bed-board", response_model=BedBoard, responses=_NOT_FOUND)
-def bed_board(property_id: UUID, ctx: Org) -> BedBoard:
-    """Owner, or a caretaker assigned to the property. Every room with its beds and each bed's open stay."""
-    with ctx.tx() as cur:
-        cur.execute(
-            """SELECT r.id AS room_id, r.label AS room_label, r.floor, r.sharing, r.is_ac,
+_BOARD_SQL = """SELECT p.id AS property_id, p.name AS property_name,
+                      r.id AS room_id, r.label AS room_label, r.floor, r.sharing, r.is_ac,
                       b.id AS bed_id, b.label AS bed_label, b.status AS bed_status, b.base_rent_paise,
                       b.is_active AS bed_is_active,
                       s.id AS stay_id, s.stay_type, s.status AS stay_status, s.rent_paise, s.check_in_date,
@@ -154,14 +152,12 @@ def bed_board(property_id: UUID, ctx: Org) -> BedBoard:
                  LEFT JOIN beds b ON b.room_id = r.id
                  LEFT JOIN stays s ON s.bed_id = b.id AND s.status <> 'vacated'
                  LEFT JOIN residents res ON res.id = s.resident_id
-                WHERE p.id = %s
-                ORDER BY r.floor NULLS LAST, r.label, b.label""",
-            (property_id,),
-        )
-        rows = cur.fetchall()
-    if not rows:
-        raise HTTPException(404, "Property not found")
+                WHERE (%(property_id)s::uuid IS NULL OR p.id = %(property_id)s::uuid)
+                ORDER BY p.name, p.id, r.floor NULLS LAST, r.label, b.label"""
 
+
+def _board_rooms(rows: list[DictRow]) -> list[BoardRoom]:
+    """Rooms with their beds and each bed's open stay, from `_BOARD_SQL` rows of one property."""
     rooms: dict[UUID, BoardRoom] = {}
     for r in rows:
         if r["room_id"] is None:
@@ -199,4 +195,32 @@ def bed_board(property_id: UUID, ctx: Org) -> BedBoard:
                 stay=stay,
             )
         )
-    return BedBoard(rooms=list(rooms.values()))
+    return list(rooms.values())
+
+
+@router.get("/properties/{property_id}/bed-board", response_model=BedBoard, responses=_NOT_FOUND)
+def bed_board(property_id: UUID, ctx: Org) -> BedBoard:
+    """Owner, or a caretaker assigned to the property. Every room with its beds and each bed's open stay."""
+    with ctx.tx() as cur:
+        cur.execute(_BOARD_SQL, {"property_id": property_id})
+        rows = cur.fetchall()
+    if not rows:
+        raise HTTPException(404, "Property not found")
+    return BedBoard(rooms=_board_rooms(rows))
+
+
+@router.get("/bed-board", response_model=OrgBedBoard)
+def org_bed_board(ctx: Org, property_id: UUID | None = None) -> OrgBedBoard:
+    """Every building the caller can see (RLS: caretakers get their assigned buildings) with its bed board, in one
+    request. `property_id` narrows it to one building (an empty list if it isn't visible)."""
+    with ctx.tx() as cur:
+        cur.execute(_BOARD_SQL, {"property_id": property_id})
+        rows = cur.fetchall()
+    grouped: dict[UUID, list[DictRow]] = {}
+    names: dict[UUID, str] = {}
+    for r in rows:
+        grouped.setdefault(r["property_id"], []).append(r)
+        names[r["property_id"]] = r["property_name"]
+    return OrgBedBoard(
+        properties=[PropertyBoard(id=pid, name=names[pid], rooms=_board_rooms(rs)) for pid, rs in grouped.items()]
+    )
