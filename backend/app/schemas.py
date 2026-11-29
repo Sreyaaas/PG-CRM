@@ -1448,6 +1448,11 @@ class PushConfig(BaseModel):
     public_key: str | None = Field(description="VAPID public key (base64url); null when push isn't configured")
 
 
+class PushTestResult(BaseModel):
+    devices: int = Field(description="Your devices with notifications on, in this organization")
+    sent: int = Field(description="How many of them the push services accepted")
+
+
 class PushKeys(BaseModel):
     p256dh: Annotated[str, StringConstraints(min_length=1, max_length=200)]
     auth: Annotated[str, StringConstraints(min_length=1, max_length=100)]

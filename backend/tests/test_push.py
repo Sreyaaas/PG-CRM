@@ -25,7 +25,9 @@ def sent(monkeypatch):
     calls: list[tuple[list[str], dict]] = []
     monkeypatch.setattr(push, "enabled", lambda: True)
     monkeypatch.setattr(
-        push, "send", lambda targets, payload, forget=None: calls.append(([t["endpoint"] for t in targets], payload))
+        push,
+        "send",
+        lambda targets, payload, forget=None: calls.append(([t["endpoint"] for t in targets], payload)) or len(targets),
     )
     return calls
 
@@ -118,3 +120,20 @@ def test_config_gives_the_public_key_only_when_push_is_set_up(w, monkeypatch):
     assert client.get("/api/v1/push/config", headers=w.ct_a_h).json() == {"public_key": None}
     monkeypatch.setattr(s, "vapid_private_key", "PRIVATE")
     assert client.get("/api/v1/push/config", headers=w.ct_a_h).json() == {"public_key": "PUBLIC"}
+
+
+def test_test_notification_goes_only_to_your_own_devices(w, sent):
+    _subscribe(w.owner_h, EP_OWNER)
+    _subscribe(w.ct_a_h, EP_CT)
+    r = client.post("/api/v1/push/test", headers=w.ct_a_h)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"devices": 1, "sent": 1}
+    assert sent == [([EP_CT], sent[0][1])]  # the caretaker's phone only, never the owner's
+    assert sent[0][1]["tag"] == "test"
+
+
+def test_test_notification_says_when_push_is_not_set_up(w, monkeypatch):
+    monkeypatch.setattr(push, "enabled", lambda: False)
+    r = client.post("/api/v1/push/test", headers=w.owner_h)
+    assert r.status_code == 409
+    assert "set up" in r.text

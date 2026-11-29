@@ -78,3 +78,20 @@ export async function disablePush(orgId: string): Promise<void> {
     .catch(() => {})
   await sub.unsubscribe().catch(() => {})
 }
+
+/** Sends a test notification to the signed-in member's own devices (to check or demo notifications on one phone).
+ * Returns a sentence to show. */
+export async function sendTestPush(orgId: string): Promise<{ ok: boolean; message: string }> {
+  try {
+    const { data } = await apiClient.POST('/api/v1/push/test', { params: { header: { 'x-org-id': orgId } } })
+    if (data && data.sent > 0) {
+      return {
+        ok: true,
+        message: 'Sent. It arrives in a few seconds; lock the phone or switch apps to see it the way others will.',
+      }
+    }
+    return { ok: false, message: "Couldn't reach this device. Turn notifications off and on again, then retry." }
+  } catch (e) {
+    return { ok: false, message: e instanceof Error && e.message ? e.message : "Couldn't send a test. Try again." }
+  }
+}

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Bell, BellOff } from 'lucide-react'
+import { Bell, BellOff, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { useAuth } from '@/features/auth/AuthContext'
-import { disablePush, enablePush, getPushState, type EnableResult, type PushState } from './push'
+import { disablePush, enablePush, getPushState, sendTestPush, type EnableResult, type PushState } from './push'
 
 const WHAT: Record<'owner' | 'caretaker', string> = {
   owner: 'Get a notification when a caretaker asks for a discount, even when the app is closed.',
@@ -28,6 +28,7 @@ export function NotificationsCard({ compact = false }: { compact?: boolean }) {
   const [state, setState] = useState<PushState | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -52,6 +53,13 @@ export function NotificationsCard({ compact = false }: { compact?: boolean }) {
     await disablePush(orgId)
     setBusy(false)
     setState('off')
+    setTestResult(null)
+  }
+  const sendTest = async () => {
+    setBusy(true)
+    setTestResult(null)
+    setTestResult(await sendTestPush(orgId))
+    setBusy(false)
   }
 
   if (state === null) return null
@@ -75,11 +83,22 @@ export function NotificationsCard({ compact = false }: { compact?: boolean }) {
       <CardBody className="flex flex-col gap-3">
         <p className="text-[14px] text-muted">{WHAT[role]}</p>
         {state === 'on' ? (
-          <div>
-            <Button type="button" variant="secondary" disabled={busy} onClick={() => void turnOff()}>
-              <BellOff aria-hidden="true" />
-              Turn off on this device
-            </Button>
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="brand" disabled={busy} onClick={() => void sendTest()}>
+                <Send aria-hidden="true" />
+                {busy ? 'Sending…' : 'Send a test notification'}
+              </Button>
+              <Button type="button" variant="secondary" disabled={busy} onClick={() => void turnOff()}>
+                <BellOff aria-hidden="true" />
+                Turn off on this device
+              </Button>
+            </div>
+            {testResult && (
+              <p role="status" className={testResult.ok ? 'text-[13.5px] text-success-ink' : 'text-[13.5px] text-danger-ink'}>
+                {testResult.message}
+              </p>
+            )}
           </div>
         ) : state === 'off' ? (
           <div>
