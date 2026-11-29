@@ -733,9 +733,9 @@ export function LandingPage() {
           className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0C2921]/92 via-[#0E3329]/70 to-transparent"
         />
 
-        <div className="relative z-10 mx-auto max-w-6xl px-4 pb-44 pt-16 sm:px-6 sm:pb-56 lg:px-8">
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
-            <div>
+        <div className="relative z-10 mx-auto max-w-6xl px-4 pb-24 pt-12 sm:px-6 sm:pb-48 sm:pt-16 lg:px-8">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
+            <div className="col-span-2 lg:col-span-1">
               <Link to="/" className="flex items-center gap-2.5">
                 <img src="/favicon.svg" alt="Nivas OS" className="size-7 rounded-lg" />
                 <span className="text-[17px] font-bold tracking-[-0.02em] text-white">
