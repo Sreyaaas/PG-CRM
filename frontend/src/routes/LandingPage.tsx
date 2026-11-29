@@ -287,19 +287,19 @@ export function LandingPage() {
                 </div>
               </aside>
 
-              <div className="p-5">
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="rounded-xl border border-[#E4E4E7] p-3">
-                    <p className="text-[11px] font-medium text-[#71717A]">Total Beds</p>
-                    <p className="mt-0.5 text-[22px] font-bold tabular-nums">48</p>
+              <div className="p-3.5 sm:p-5">
+                <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                  <div className="rounded-xl border border-[#E4E4E7] p-2.5 sm:p-3">
+                    <p className="text-[10.5px] font-medium text-[#71717A] sm:text-[11px]">Total Beds</p>
+                    <p className="mt-0.5 text-[18px] font-bold tabular-nums sm:text-[22px]">48</p>
                   </div>
-                  <div className="rounded-xl border border-[#E4E4E7] p-3">
-                    <p className="text-[11px] font-medium text-[#71717A]">Vacant</p>
-                    <p className="mt-0.5 text-[22px] font-bold tabular-nums text-emerald-700">3</p>
+                  <div className="rounded-xl border border-[#E4E4E7] p-2.5 sm:p-3">
+                    <p className="text-[10.5px] font-medium text-[#71717A] sm:text-[11px]">Vacant</p>
+                    <p className="mt-0.5 text-[18px] font-bold tabular-nums text-emerald-700 sm:text-[22px]">3</p>
                   </div>
-                  <div className="rounded-xl border border-[#E4E4E7] p-3">
-                    <p className="text-[11px] font-medium text-[#71717A]">Collected</p>
-                    <p className="mt-0.5 text-[22px] font-bold tabular-nums">₹4.82L</p>
+                  <div className="rounded-xl border border-[#E4E4E7] p-2.5 sm:p-3">
+                    <p className="text-[10.5px] font-medium text-[#71717A] sm:text-[11px]">Collected</p>
+                    <p className="mt-0.5 text-[18px] font-bold tabular-nums sm:text-[22px]">₹4.82L</p>
                   </div>
                 </div>
 
@@ -507,7 +507,7 @@ export function LandingPage() {
           </div>
 
           <div className="mt-10 overflow-hidden rounded-2xl border border-[#E4E4E7]">
-            <div className="grid grid-cols-3 border-b border-[#E4E4E7] bg-[#FAFAFA] px-5 py-3 text-[12px] font-bold uppercase tracking-wider text-[#71717A]">
+            <div className="hidden grid-cols-3 border-b border-[#E4E4E7] bg-[#FAFAFA] px-5 py-3 text-[12px] font-bold uppercase tracking-wider text-[#71717A] sm:grid">
               <span>Workflow</span>
               <span>Before (Manual)</span>
               <span className="text-[#0A0A0A]">With Nivas OS</span>
@@ -516,12 +516,15 @@ export function LandingPage() {
               {COMPARISON.map((row) => (
                 <div
                   key={row.topic}
-                  className="grid gap-2 px-5 py-4 sm:grid-cols-3 sm:items-center sm:gap-4"
+                  className="grid gap-1.5 px-4 py-4 sm:grid-cols-3 sm:items-center sm:gap-4 sm:px-5"
                 >
                   <span className="font-semibold text-[#0A0A0A]">{row.topic}</span>
-                  <span className="text-[#71717A]">{row.before}</span>
-                  <span className="inline-flex items-center gap-2 font-medium text-[#0A0A0A]">
-                    <Check className="size-4 shrink-0 text-emerald-700" />
+                  <span className="text-[#71717A]">
+                    <span className="font-medium text-[#A1A1AA] sm:hidden">Before: </span>
+                    {row.before}
+                  </span>
+                  <span className="inline-flex items-start gap-2 font-medium text-[#0A0A0A] sm:items-center">
+                    <Check className="mt-0.5 size-4 shrink-0 text-emerald-700 sm:mt-0" />
                     {row.after}
                   </span>
                 </div>
