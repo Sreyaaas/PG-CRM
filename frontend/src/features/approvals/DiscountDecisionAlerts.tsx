@@ -27,7 +27,8 @@ function saveSeen(userId: string, seen: Record<string, string>): void {
 
 /**
  * Tells a caretaker when the owner decides one of their discount requests, wherever they are in the app.
- * Re-checks every 45 s and when the app comes back to the foreground; each decision is announced once per phone.
+ * Updated the moment a push arrives (PushRefresh), and when the app is opened or brought back to the foreground;
+ * each decision is announced once per phone.
  */
 export function DiscountDecisionAlerts() {
   const { session, membership } = useAuth()
@@ -37,8 +38,9 @@ export function DiscountDecisionAlerts() {
   const query = useQuery({
     queryKey: myDiscountsKey(orgId),
     enabled: Boolean(orgId && userId) && membership?.role === 'caretaker',
-    refetchInterval: 45_000,
+    // No polling: a push makes PushRefresh refetch at once; otherwise on opening / returning to the app.
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: false,
     queryFn: async () => {
       const { data } = await apiClient.GET('/api/v1/discount-requests', {

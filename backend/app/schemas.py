@@ -379,6 +379,10 @@ class DiscountRequestCreate(BaseModel):
     )
     requested_rent_paise: Rent = Field(description="Exact monthly rent the stay may then use, in paise")
     reason: Annotated[str, StringConstraints(min_length=3, strip_whitespace=True)]
+    onboarding_request_id: UUID | None = Field(
+        default=None,
+        description="The check-in request this discount is for (same building), so any phone can finish it",
+    )
 
 
 class DiscountDecision(BaseModel):
@@ -407,6 +411,7 @@ class DiscountRequest(BaseModel):
     decided_by: UUID | None
     decided_at: datetime | None
     decision_note: str | None
+    onboarding_request_id: UUID | None = Field(description="The check-in request it was asked for, if any")
 
 
 ContentType = Literal["image/jpeg", "image/png", "image/webp", "application/pdf"]
@@ -1437,3 +1442,25 @@ class HomeReport(BaseModel):
     pending_discounts: int = Field(description="GET /discount-requests?status=pending")
     cash_in_hand_paise: int = Field(description="Owner: all caretakers. Caretaker: their own")
     setup: list[SetupStep] | None = Field(description="Owner only: first-run checklist, computed from data")
+
+
+class PushConfig(BaseModel):
+    public_key: str | None = Field(description="VAPID public key (base64url); null when push isn't configured")
+
+
+class PushKeys(BaseModel):
+    p256dh: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+    auth: Annotated[str, StringConstraints(min_length=1, max_length=100)]
+
+
+class PushSubscriptionIn(BaseModel):
+    """The browser's PushSubscription.toJSON() (endpoint + keys)."""
+
+    model_config = {"extra": "ignore"}
+
+    endpoint: Annotated[str, StringConstraints(pattern=r"^https://", max_length=1000)]
+    keys: PushKeys
+
+
+class PushUnsubscribe(BaseModel):
+    endpoint: Annotated[str, StringConstraints(min_length=1, max_length=1000)]

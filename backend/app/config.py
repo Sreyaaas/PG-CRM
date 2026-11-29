@@ -36,6 +36,13 @@ class Settings(BaseSettings):
     s3_secret_key: str = DEV_S3_SECRET
     s3_region: str = "us-east-1"
 
+    # Web Push (notifications to installed apps). Off until both keys are set: generate a pair with
+    # `uv run python scripts/generate_vapid.py`. The public key is given to browsers; the private key never leaves
+    # the server. The subject is a contact the push services can reach (mailto: or https: URL).
+    vapid_public_key: str | None = None
+    vapid_private_key: str | None = None
+    vapid_subject: str = "mailto:admin@example.com"
+
     # Error + performance monitoring. Off when no DSN is set (dev, tests).
     sentry_dsn: str | None = None
     sentry_traces_sample_rate: float = 0.1

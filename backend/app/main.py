@@ -25,6 +25,7 @@ from app.routers import (
     payments,
     properties,
     public,
+    push,
     reconciliation,
     rooms,
     settlements,
@@ -117,6 +118,7 @@ def create_app() -> FastAPI:
         overview.router,
         expenses.router,
         complaints.router,
+        push.router,
         files.router,
         public.router,
     ):

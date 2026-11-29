@@ -12,7 +12,9 @@ from fastapi import APIRouter, HTTPException
 from psycopg import Cursor
 from psycopg.rows import DictRow
 
-from app.deps import Org, require_owner
+from app import push
+from app.deps import Org, OrgContext, require_owner
+from app.money import format_inr
 from app.schemas import DiscountDecision, DiscountRequest, DiscountRequestCreate, DiscountStatus
 
 router = APIRouter(prefix="/discount-requests", tags=["discounts"])
@@ -21,7 +23,8 @@ _SELECT = """
   SELECT d.id, d.status::text AS status, d.property_id, p.name AS property_name, d.bed_id, b.label AS bed_label,
          d.resident_id, r.full_name AS resident_name, b.base_rent_paise, d.requested_rent_paise,
          b.base_rent_paise - d.requested_rent_paise AS difference_paise, d.reason,
-         d.requested_by, u.full_name AS requested_by_name, d.created_at, d.decided_by, d.decided_at, d.decision_note
+         d.requested_by, u.full_name AS requested_by_name, d.created_at, d.decided_by, d.decided_at, d.decision_note,
+         d.onboarding_request_id
     FROM discount_requests d
     JOIN properties p ON p.id = d.property_id
     JOIN beds b ON b.id = d.bed_id
@@ -35,20 +38,43 @@ def _one(cur: Cursor[DictRow], request_id: UUID) -> DiscountRequest:
     return DiscountRequest(**cur.fetchone())
 
 
+def _forget(ctx: OrgContext):
+    def forget(endpoint: str) -> None:
+        with ctx.tx() as cur:
+            cur.execute("SELECT api.push_forget(%s)", (endpoint,))
+
+    return forget
+
+
 @router.post("", response_model=DiscountRequest, status_code=201, responses={404: {"description": "Not found"}})
 def create_discount_request(body: DiscountRequestCreate, ctx: Org) -> DiscountRequest:
     """Caretaker or owner, for a bed they can access. `requested_by` and `status='pending'` are set by the DB."""
     with ctx.tx() as cur:
         cur.execute(
-            """INSERT INTO discount_requests (org_id, property_id, bed_id, resident_id, requested_rent_paise, reason)
-               SELECT org_id, property_id, id, %s, %s, %s FROM beds WHERE id = %s
+            """INSERT INTO discount_requests (org_id, property_id, bed_id, resident_id, requested_rent_paise, reason,
+                                            onboarding_request_id)
+               SELECT org_id, property_id, id, %s, %s, %s, %s FROM beds WHERE id = %s
                RETURNING id""",
-            (body.resident_id, body.requested_rent_paise, body.reason, body.bed_id),
+            (body.resident_id, body.requested_rent_paise, body.reason, body.onboarding_request_id, body.bed_id),
         )
         row = cur.fetchone()
         if row is None:
             raise HTTPException(404, "Bed not found")
-        return _one(cur, row["id"])
+        out = _one(cur, row["id"])
+        targets = push.targets_for_discount(cur, out.id, "requested")
+    # After commit: tell the owners (installed apps get it even when closed).
+    push.send(
+        targets,
+        {
+            "title": "Discount request",
+            "body": f"{out.requested_by_name} asks {format_inr(out.requested_rent_paise)}/month for bed "
+            f"{out.bed_label} at {out.property_name} (floor {format_inr(out.base_rent_paise)}).",
+            "url": "/owner/approvals",
+            "tag": f"discount-{out.id}",
+        },
+        forget=_forget(ctx),
+    )
+    return out
 
 
 @router.get("", response_model=list[DiscountRequest])
@@ -73,4 +99,22 @@ def decide_discount_request(request_id: UUID, body: DiscountDecision, ctx: Org) 
         )
         if cur.fetchone() is None:
             raise HTTPException(404, "Discount request not found")
-        return _one(cur, request_id)
+        out = _one(cur, request_id)
+        targets = push.targets_for_discount(cur, request_id, "decided")
+    # After commit: tell the caretaker who asked, and take them to that check-in.
+    approved = out.status == "approved"
+    note = f" Note: {out.decision_note}" if out.decision_note else ""
+    push.send(
+        targets,
+        {
+            "title": "Discount approved" if approved else "Discount rejected",
+            "body": f"{format_inr(out.requested_rent_paise)}/month for bed {out.bed_label} at {out.property_name}."
+            + (" Open to finish the check-in." if approved else note),
+            "url": f"/caretaker/check-ins/{out.onboarding_request_id}"
+            if out.onboarding_request_id
+            else "/caretaker/check-ins",
+            "tag": f"discount-{out.id}",
+        },
+        forget=_forget(ctx),
+    )
+    return out

@@ -10,6 +10,7 @@ import { useStaffQuery } from '@/features/staff/useStaff'
 import { SectionHeader } from '@/components/ui/misc'
 import { DiscountRequestCard } from './DiscountRequestCard'
 import { useDecideDiscount, usePendingDiscounts } from './useDiscountRequests'
+import { NotificationsCard } from '@/features/notifications/NotificationsCard'
 
 const PULL_THRESHOLD_PX = 80
 
@@ -53,6 +54,7 @@ export function ApprovalsPage() {
           </Button>
         }
       />
+      <NotificationsCard compact />
 
       {query.isLoading && (
         <Card>

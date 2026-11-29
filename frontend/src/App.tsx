@@ -3,6 +3,7 @@ import { BrowserRouter } from 'react-router-dom'
 import { ToastProvider } from './components/Toast'
 import { AuthProvider } from './features/auth/AuthContext'
 import { OfflineLayer } from './offline/OfflineLayer'
+import { PushRefresh } from './features/notifications/PushRefresh'
 import { AppRouter } from './routes/AppRouter'
 
 const queryClient = new QueryClient({
@@ -22,6 +23,7 @@ export function App() {
         <BrowserRouter>
           <AuthProvider>
             <OfflineLayer />
+            <PushRefresh />
             <AppRouter />
           </AuthProvider>
         </BrowserRouter>

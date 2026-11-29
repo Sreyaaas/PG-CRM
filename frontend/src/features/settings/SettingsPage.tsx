@@ -39,6 +39,7 @@ import {
 } from './appearance'
 import { useInstallPrompt } from './installPrompt'
 import { AppVersionCard } from './AppVersionCard'
+import { NotificationsCard } from '@/features/notifications/NotificationsCard'
 
 const APP_VERSION = '1.0.0'
 
@@ -476,6 +477,8 @@ export function SettingsPage() {
           />
         </CardBody>
       </Card>
+
+      <NotificationsCard />
 
       <AppVersionCard installed={isStandalone} />
 

@@ -88,15 +88,16 @@ export function useBedBoard(propertyId: string | undefined) {
   })
 }
 
-/** While the approve sheet waits on a discount, re-check every 15 s so the owner's decision shows by itself. */
+/** The owner's decision shows by itself: a push refetches this at once (PushRefresh); otherwise on returning to
+ * the app. No polling. */
 export function useDiscountRequestsList(enabled: boolean) {
   const { membership } = useAuth()
   const orgId = membership?.org_id
   return useQuery({
     queryKey: ['discount-requests', orgId, 'all'],
     enabled: Boolean(orgId) && enabled,
-    refetchInterval: enabled ? 15_000 : false,
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: false,
     queryFn: async () => {
       const { data } = await apiClient.GET('/api/v1/discount-requests', {
@@ -112,7 +113,12 @@ export function useCreateDiscountRequest() {
   const orgId = membership?.org_id
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (vars: { bed_id: string; requested_rent_paise: number; reason: string }) => {
+    mutationFn: async (vars: {
+      bed_id: string
+      requested_rent_paise: number
+      reason: string
+      onboarding_request_id?: string
+    }) => {
       const { data } = await apiClient.POST('/api/v1/discount-requests', {
         params: { header: { 'x-org-id': orgId! } },
         body: vars,

@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiClient } from '@/api/client'
 import { useAuth } from '@/features/auth/AuthContext'
 
-export const APPROVALS_REFETCH_MS = 60_000
 
 export function pendingDiscountsKey(orgId: string | undefined) {
   return ['discount-requests', orgId, 'pending'] as const
@@ -18,8 +17,9 @@ export function usePendingDiscounts() {
   return useQuery({
     queryKey: pendingDiscountsKey(orgId),
     enabled: Boolean(orgId) && membership?.role === 'owner',
-    refetchInterval: APPROVALS_REFETCH_MS,
+    // New requests arrive by push (PushRefresh refetches at once); otherwise on returning to the app. No polling.
     refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: false,
     queryFn: async () => {
       const { data } = await apiClient.GET('/api/v1/discount-requests', {

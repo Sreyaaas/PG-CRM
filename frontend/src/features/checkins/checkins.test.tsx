@@ -237,6 +237,7 @@ function mockApi(state: MockState) {
         reason: string
       }
       state.discountCreates.push(body)
+      expect((body as { onboarding_request_id?: string }).onboarding_request_id).toBe('req-1')
       const created = {
         id: 'disc-1',
         status: 'pending',
@@ -500,6 +501,34 @@ describe('FE-21 Caretaker check-in approval flow', () => {
     await waitFor(() => expect(state.approvals).toHaveLength(1))
     expect(state.approvals[0].body).toMatchObject({ bed_id: 'bed-1', rent_paise: 950000, discount_request_id: 'disc-1' })
     expect(window.localStorage.getItem('pgcrm_approve_draft_req-1')).toBeNull()
+  })
+
+  test('on a different phone (nothing saved locally) the sheet fills in from the discount linked to this check-in', async () => {
+    const state: MockState = {
+      pending: [makeSummary(1)],
+      detail: makeDetail(),
+      board: makeBoard(),
+      discounts: [],
+      approvals: [],
+      discountCreates: [],
+    }
+    state.discounts.push({
+      id: 'disc-7', status: 'approved', property_id: 'prop-1', property_name: 'Sunrise HSR', bed_id: 'bed-1',
+      bed_label: '101-A', resident_id: null, resident_name: null, base_rent_paise: 1050000,
+      requested_rent_paise: 950000, difference_paise: 100000, reason: 'x', requested_by: 'someone-else',
+      requested_by_name: 'Other Caretaker', created_at: new Date().toISOString(), decided_by: 'user-owner',
+      decided_at: new Date().toISOString(), decision_note: null, onboarding_request_id: 'req-1',
+    })
+    mockApi(state)
+    renderCheckins('/caretaker/check-ins/req-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(screen.getByLabelText('Vacant bed')).toHaveValue('bed-1'))
+    expect(screen.getByLabelText('Monthly rent')).toHaveValue('9500')
+    expect(await screen.findByText(/Owner approved discount/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm approve' }))
+    await waitFor(() => expect(state.approvals).toHaveLength(1))
+    expect(state.approvals[0].body).toMatchObject({ bed_id: 'bed-1', rent_paise: 950000, discount_request_id: 'disc-7' })
   })
 
   test('a rejected discount is shown with the owner note, once', async () => {

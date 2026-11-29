@@ -21,6 +21,7 @@ import {
   type OnboardingRequestDetail,
 } from './useCheckins'
 import { clearApproveDraft, loadApproveDraft, saveApproveDraft } from './approveDraft'
+import { NotificationsCard } from '@/features/notifications/NotificationsCard'
 
 function getTodayIST(): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -127,7 +128,9 @@ export function ApproveSheet({ open, onClose, detail, onApproved }: ApproveSheet
     rentPaise !== null &&
     rentPaise < selectedBed.base_rent_paise
 
-  const discountQuery = useDiscountRequestsList(open && isBelowFloor)
+  // Loaded whenever the sheet is open: it also tells us about a discount already asked for this check-in (on any
+  // phone), to fill the bed and rent in.
+  const discountQuery = useDiscountRequestsList(open)
   const createDiscount = useCreateDiscountRequest()
   const approveMutation = useApproveCheckin(detail.id, detail.property_id)
 
@@ -137,6 +140,29 @@ export function ApproveSheet({ open, onClose, detail, onApproved }: ApproveSheet
       (d) => d.bed_id === selectedBed.id && d.requested_rent_paise === rentPaise,
     )
   }, [discountQuery.data, isBelowFloor, selectedBed, rentPaise])
+
+  // No form saved on this phone (another caretaker asked, or another phone): fill the bed and rent in from the
+  // newest discount asked for this check-in request, once, if that bed is still free.
+  const [serverPrefillDone, setServerPrefillDone] = useState(false)
+  if (
+    !serverPrefillDone &&
+    open &&
+    !draft &&
+    !selectedBedId &&
+    Array.isArray(discountQuery.data) &&
+    boardQuery.data
+  ) {
+    // One-time adjustment during render (React's pattern for deriving state from loaded data).
+    setServerPrefillDone(true)
+    const linked = discountQuery.data
+      .filter((d) => d.onboarding_request_id === detail.id && d.status !== 'rejected')
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
+    if (linked && vacantRooms.some((r) => r.beds.some((b) => b.id === linked.bed_id))) {
+      setSelectedBedId(linked.bed_id)
+      setStayType('monthly')
+      setRentOverride(paiseToRupeeInput(linked.requested_rent_paise))
+    }
+  }
 
   const approvedDiscount = matchingDiscounts.find((d) => d.status === 'approved') ?? null
   const pendingDiscount = matchingDiscounts.find((d) => d.status === 'pending') ?? null
@@ -181,6 +207,7 @@ export function ApproveSheet({ open, onClose, detail, onApproved }: ApproveSheet
       await createDiscount.mutateAsync({
         bed_id: selectedBed.id,
         requested_rent_paise: rentPaise,
+        onboarding_request_id: detail.id,
         reason,
       })
       setDiscountReason('')
@@ -458,6 +485,7 @@ export function ApproveSheet({ open, onClose, detail, onApproved }: ApproveSheet
             </div>
           </Notice>
         )}
+        {showWaitingDiscount && <NotificationsCard compact />}
 
         {showRequestDiscount && (
           <div className="flex flex-col gap-2 rounded-card border border-line bg-surface-2 p-3">

@@ -51,6 +51,8 @@ export const pwaOptions: Partial<VitePWAOptions> = {
     globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
     // iPhone launch images: only read by iOS when the app is added to the Home Screen; ~0.5 MB, so not precached.
     globIgnores: ['**/splash/**'],
+    // Push notifications: shows them and opens the right screen on tap (public/push-sw.js).
+    importScripts: ['push-sw.js'],
     navigateFallbackDenylist: [/^\/api\//, /^\/health$/],
     runtimeCaching: [
       {
