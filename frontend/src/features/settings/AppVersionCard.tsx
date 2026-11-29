@@ -22,6 +22,10 @@ export function AppVersionCard({ installed }: { installed: boolean }) {
         description={`Build ${APP_BUILD}${installed ? ' · installed app' : ''}`}
       />
       <CardBody className="flex flex-col gap-2">
+        <p className="text-[13.5px] text-muted">
+          New versions arrive by themselves: tap Update now when it's offered, or it installs the next time you leave
+          the app.
+        </p>
         <div>
           <Button
             type="button"
