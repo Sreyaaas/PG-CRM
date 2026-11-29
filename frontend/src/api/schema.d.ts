@@ -251,6 +251,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/properties/{property_id}/rooms/bulk-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bulk Update Rooms
+         * @description Owner only. Applies the same change to every listed room of this building in one transaction: floor, AC,
+         *     area, and/or the floor price of all their active beds (existing stays keep their rent). If any room isn't in
+         *     this building, nothing changes (404).
+         */
+        post: operations["bulk_update_rooms_api_v1_properties__property_id__rooms_bulk_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rooms/{room_id}": {
         parameters: {
             query?: never;
@@ -3930,6 +3952,25 @@ export interface components {
             area_sqft?: number | null;
         };
         /**
+         * RoomsBulkUpdate
+         * @description The same change for several rooms of one building, all or nothing. Fields left out stay as they are.
+         */
+        RoomsBulkUpdate: {
+            /** Room Ids */
+            room_ids: string[];
+            /** Floor */
+            floor?: number | null;
+            /** Is Ac */
+            is_ac?: boolean;
+            /** Area Sqft */
+            area_sqft?: number | null;
+            /**
+             * Bed Rent Paise
+             * @description New floor price for every active bed in these rooms, in paise. Existing stays keep their rent
+             */
+            bed_rent_paise?: number;
+        };
+        /**
          * SettlementCreate
          * @description Owner only. Deposit, exit deduction and pending dues are computed by the server (as in the preview).
          */
@@ -5325,6 +5366,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Room"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    bulk_update_rooms_api_v1_properties__property_id__rooms_bulk_update_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Organization the request acts on */
+                "x-org-id": string;
+            };
+            path: {
+                property_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoomsBulkUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Room"][];
                 };
             };
             /** @description Unauthorized */

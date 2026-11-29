@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form'
 import { useParams } from 'react-router-dom'
 import { ApiError, apiClient } from '@/api/client'
 import { BulkRoomsForm } from './BulkRoomsForm'
+import { BulkEditSheet, BulkSelectBar } from './BulkEditRooms'
 import { Money } from '@/components/Money'
 import { StatusBadge } from '@/components/StatusBadge'
 import { useToast } from '@/components/Toast'
@@ -482,16 +483,37 @@ function RoomCard({
   room,
   warning,
   onWarning,
+  selecting = false,
+  selected = false,
+  onToggle,
 }: {
   room: BoardRoom
   warning?: string
   onWarning: (roomId: string, warning: string) => void
+  selecting?: boolean
+  selected?: boolean
+  onToggle?: () => void
 }) {
   const [mode, setMode] = useState<'view' | 'edit' | 'addBed'>('view')
   return (
-    <section className="rounded-card border border-line bg-surface px-4 py-3 shadow-sm sm:px-5" aria-label={`Room ${room.label}`}>
+    <section
+      className={
+        'rounded-card border bg-surface px-4 py-3 shadow-sm transition-colors sm:px-5 ' +
+        (selecting && selected ? 'border-brand ring-2 ring-[color-mix(in_oklab,var(--brand)_35%,transparent)]' : 'border-line')
+      }
+      aria-label={`Room ${room.label}`}
+    >
       <div className="flex items-start justify-between gap-3">
-        <div>
+        {selecting && (
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={onToggle}
+            aria-label={`Select room ${room.label}`}
+            className="mt-1 size-5 shrink-0 cursor-pointer rounded"
+          />
+        )}
+        <div className={selecting ? 'min-w-0 flex-1 cursor-pointer' : undefined} onClick={selecting ? onToggle : undefined}>
           <h3 className="text-[16px] font-semibold tracking-[-0.01em] text-ink">Room {room.label}</h3>
           <p className="text-[14px] text-muted">
             {room.floor != null && (
@@ -504,7 +526,7 @@ function RoomCard({
             {room.is_ac ? 'AC' : 'Non-AC'}
           </p>
         </div>
-        {mode === 'view' && (
+        {mode === 'view' && !selecting && (
           <Button
             type="button"
             variant="secondary"
@@ -530,7 +552,7 @@ function RoomCard({
       {mode === 'addBed' ? (
         <AddBedForm room={room} onDone={() => setMode('view')} />
       ) : (
-        mode === 'view' && (
+        mode === 'view' && !selecting && (
           <Button
             type="button"
             variant="secondary"
@@ -552,6 +574,22 @@ export function RoomsPage() {
   const [warnings, setWarnings] = useState<Record<string, string>>({})
   const onWarning = (roomId: string, warning: string) =>
     setWarnings((prev) => ({ ...prev, [roomId]: warning }))
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [editOpen, setEditOpen] = useState(false)
+  const rooms = board.data ?? []
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const stopSelecting = () => {
+    setSelecting(false)
+    setSelected(new Set())
+    setEditOpen(false)
+  }
 
   return (
     <div className="flex max-w-xl flex-col gap-6">
@@ -575,11 +613,45 @@ export function RoomsPage() {
           <EmptyState>No rooms yet. Add the first room above.</EmptyState>
         </Card>
       )}
+      {rooms.length > 1 && !selecting && (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[14px] text-muted">Change rent, AC, floor or area for many rooms at once.</p>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setSelecting(true)}>
+            Select rooms
+          </Button>
+        </div>
+      )}
+      {selecting && (
+        <BulkSelectBar
+          rooms={rooms}
+          selected={selected}
+          onChange={setSelected}
+          onEdit={() => setEditOpen(true)}
+          onCancel={stopSelecting}
+        />
+      )}
       <div className="flex flex-col gap-3">
-        {board.data?.map((room) => (
-          <RoomCard key={room.id} room={room} warning={warnings[room.id]} onWarning={onWarning} />
+        {rooms.map((room) => (
+          <RoomCard
+            key={room.id}
+            room={room}
+            warning={warnings[room.id]}
+            onWarning={onWarning}
+            selecting={selecting}
+            selected={selected.has(room.id)}
+            onToggle={() => toggle(room.id)}
+          />
         ))}
       </div>
+      {propertyId && (
+        <BulkEditSheet
+          open={editOpen}
+          onClose={() => setEditOpen(false)}
+          propertyId={propertyId}
+          rooms={rooms.filter((r) => selected.has(r.id))}
+          onDone={stopSelecting}
+        />
+      )}
     </div>
   )
 }

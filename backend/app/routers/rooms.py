@@ -28,6 +28,7 @@ from app.schemas import (
     PropertyBoard,
     Room,
     RoomCreate,
+    RoomsBulkUpdate,
     RoomUpdate,
 )
 
@@ -76,6 +77,36 @@ def create_room(property_id: UUID, body: RoomCreate, ctx: Org) -> Room:
                 (ctx.org_id, property_id, room["id"], f"{body.label}-{letter}", body.base_rent_paise),
             )
         return _room(cur, room)
+
+
+@router.post("/properties/{property_id}/rooms/bulk-update", response_model=list[Room], responses=_NOT_FOUND)
+def bulk_update_rooms(property_id: UUID, body: RoomsBulkUpdate, ctx: Org) -> list[Room]:
+    """Owner only. Applies the same change to every listed room of this building in one transaction: floor, AC,
+    area, and/or the floor price of all their active beds (existing stays keep their rent). If any room isn't in
+    this building, nothing changes (404)."""
+    values = body.model_dump(exclude_unset=True)
+    ids = list(dict.fromkeys(values.pop("room_ids")))
+    rent = values.pop("bed_rent_paise", None)
+    with ctx.tx() as cur:
+        require_owner(cur, _OWNER_ONLY)
+        cur.execute("SELECT id FROM rooms WHERE property_id = %s AND id = ANY(%s)", (property_id, ids))
+        if len(cur.fetchall()) != len(ids):
+            raise HTTPException(404, "Some of these rooms aren't in this building")
+        if values:
+            cur.execute(
+                sql.SQL("UPDATE rooms SET {} WHERE id = ANY({})").format(_set_clause(values), sql.Placeholder("_ids")),
+                values | {"_ids": ids},
+            )
+        if rent is not None:
+            cur.execute(
+                "UPDATE beds SET base_rent_paise = %s WHERE room_id = ANY(%s) AND is_active",
+                (rent, ids),
+            )
+        cur.execute(
+            f"SELECT {_ROOM_COLS} FROM rooms WHERE id = ANY(%s) ORDER BY floor NULLS LAST, label",
+            (ids,),
+        )
+        return [_room(cur, r) for r in cur.fetchall()]
 
 
 @router.patch("/rooms/{room_id}", response_model=Room, responses=_NOT_FOUND)

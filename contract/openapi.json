@@ -1328,6 +1328,124 @@
         }
       }
     },
+    "/api/v1/properties/{property_id}/rooms/bulk-update": {
+      "post": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "Bulk Update Rooms",
+        "description": "Owner only. Applies the same change to every listed room of this building in one transaction: floor, AC,\narea, and/or the floor price of all their active beds (existing stays keep their rent). If any room isn't in\nthis building, nothing changes (404).",
+        "operationId": "bulk_update_rooms_api_v1_properties__property_id__rooms_bulk_update_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "property_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Property Id"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Organization the request acts on",
+              "title": "X-Org-Id"
+            },
+            "description": "Organization the request acts on"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomsBulkUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Room"
+                  },
+                  "title": "Response Bulk Update Rooms Api V1 Properties  Property Id  Rooms Bulk Update Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
     "/api/v1/rooms/{room_id}": {
       "patch": {
         "tags": [
@@ -15035,6 +15153,63 @@
         "type": "object",
         "title": "RoomUpdate",
         "description": "Partial update: only the fields sent are changed."
+      },
+      "RoomsBulkUpdate": {
+        "properties": {
+          "room_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 300,
+            "minItems": 1,
+            "title": "Room Ids"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 32767.0,
+                "minimum": -32768.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Floor"
+          },
+          "is_ac": {
+            "type": "boolean",
+            "title": "Is Ac"
+          },
+          "area_sqft": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Sqft"
+          },
+          "bed_rent_paise": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Bed Rent Paise",
+            "description": "New floor price for every active bed in these rooms, in paise. Existing stays keep their rent"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "room_ids"
+        ],
+        "title": "RoomsBulkUpdate",
+        "description": "The same change for several rooms of one building, all or nothing. Fields left out stay as they are."
       },
       "SettlementCreate": {
         "properties": {

@@ -208,6 +208,29 @@ class BedCreate(BaseModel):
     base_rent_paise: Rent = Field(description="Floor price, in paise")
 
 
+class RoomsBulkUpdate(BaseModel):
+    """The same change for several rooms of one building, all or nothing. Fields left out stay as they are."""
+
+    model_config = {"extra": "forbid"}
+
+    room_ids: Annotated[list[UUID], Field(min_length=1, max_length=300)]
+    floor: Floor | None = None
+    is_ac: bool = _optional()
+    area_sqft: AreaSqft | None = None
+    bed_rent_paise: Rent = _optional(
+        description="New floor price for every active bed in these rooms, in paise. Existing stays keep their rent"
+    )
+
+    @model_validator(mode="after")
+    def _something_to_change(self):
+        for name in ("is_ac", "bed_rent_paise"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"{name} may not be null")
+        if not self.model_fields_set & {"floor", "is_ac", "area_sqft", "bed_rent_paise"}:
+            raise ValueError("Choose at least one thing to change")
+        return self
+
+
 class BedUpdate(BaseModel):
     """Partial update. `status` is not accepted: it is derived from stays."""
 
