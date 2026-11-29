@@ -465,6 +465,73 @@ describe('FE-21 Caretaker check-in approval flow', () => {
     })
   })
 
+  test('after the owner decides, the caretaker is told and the sheet reopens with the same bed and rent', async () => {
+    const state: MockState = {
+      pending: [makeSummary(1)],
+      detail: makeDetail(),
+      board: makeBoard(),
+      discounts: [],
+      approvals: [],
+      discountCreates: [],
+    }
+    mockApi(state)
+    renderCheckins('/caretaker/check-ins/req-1')
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    const select = await screen.findByLabelText('Vacant bed')
+    await waitFor(() => expect(within(select).getByRole('option', { name: /101-A/ })).toBeInTheDocument())
+    fireEvent.change(select, { target: { value: 'bed-1' } })
+    fireEvent.change(screen.getByLabelText('Monthly rent'), { target: { value: '9500' } })
+    fireEvent.change(screen.getByLabelText('Reason for discount'), { target: { value: '12-month stay' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Request discount from owner' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Waiting for owner approval' })).toBeDisabled())
+
+    // The caretaker leaves the app; later the owner approves and the app is opened again.
+    cleanup()
+    state.discounts[0] = { ...state.discounts[0], status: 'approved' }
+    renderCheckins('/caretaker/check-ins/req-1')
+
+    expect(await screen.findByText(/Owner approved ₹9,500 for bed 101-A/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(screen.getByLabelText('Vacant bed')).toHaveValue('bed-1'))
+    expect(screen.getByLabelText('Monthly rent')).toHaveValue('9500')
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm approve' }))
+
+    await waitFor(() => expect(state.approvals).toHaveLength(1))
+    expect(state.approvals[0].body).toMatchObject({ bed_id: 'bed-1', rent_paise: 950000, discount_request_id: 'disc-1' })
+    expect(window.localStorage.getItem('pgcrm_approve_draft_req-1')).toBeNull()
+  })
+
+  test('a rejected discount is shown with the owner note, once', async () => {
+    const state: MockState = {
+      pending: [makeSummary(1)],
+      detail: makeDetail(),
+      board: makeBoard(),
+      discounts: [],
+      approvals: [],
+      discountCreates: [],
+    }
+    mockApi(state)
+    window.localStorage.setItem('pgcrm_discount_seen_user-ct', JSON.stringify({ 'disc-9': 'pending' }))
+    state.discounts.push({
+      id: 'disc-9', status: 'rejected', property_id: 'prop-1', property_name: 'Sunrise HSR', bed_id: 'bed-1',
+      bed_label: '101-A', resident_id: null, resident_name: null, base_rent_paise: 1050000,
+      requested_rent_paise: 800000, difference_paise: 250000, reason: 'x', requested_by: 'user-ct',
+      requested_by_name: 'Raju Caretaker', created_at: new Date().toISOString(), decided_by: 'user-owner',
+      decided_at: new Date().toISOString(), decision_note: 'Too low for an AC room',
+    })
+    renderCheckins('/caretaker/check-ins')
+    expect(await screen.findByText('Owner rejected ₹8,000 for bed 101-A: Too low for an AC room')).toBeInTheDocument()
+    cleanup()
+    const calls = () =>
+      vi.mocked(globalThis.fetch).mock.calls.filter(([i]) => (i as Request).url.includes('/discount-requests')).length
+    const before = calls()
+    renderCheckins('/caretaker/check-ins')
+    await waitFor(() => expect(calls()).toBeGreaterThan(before))
+    await new Promise((r) => setTimeout(r, 100))
+    expect(screen.queryByText(/Owner rejected/)).not.toBeInTheDocument()
+  })
+
   test('[FE-21/AC6] API errors (e.g. backdated check-in) are shown as the API error message', async () => {
     mockApi({
       pending: [makeSummary(1)],

@@ -4,6 +4,7 @@ import { OwnerShell } from '@/components/shells/OwnerShell'
 import { usePendingApprovalsCount } from '@/features/approvals/useDiscountRequests'
 import { useAuth } from '@/features/auth/AuthContext'
 import { usePendingOnboardingCount } from '@/features/checkins/useCheckins'
+import { DiscountDecisionAlerts } from '@/features/approvals/DiscountDecisionAlerts'
 
 export function RoleRedirect() {
   const { session, membership } = useAuth()
@@ -72,6 +73,7 @@ export function CaretakerLayoutRoute() {
       onSwitchOrg={switchOrg}
       badges={{ '/caretaker/check-ins': checkInsCount, '/caretaker/more': checkInsCount }}
     >
+      <DiscountDecisionAlerts />
       <Outlet />
     </CaretakerShell>
   )

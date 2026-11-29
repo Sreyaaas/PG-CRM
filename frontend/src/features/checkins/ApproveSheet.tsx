@@ -20,6 +20,7 @@ import {
   type OnboardingApproved,
   type OnboardingRequestDetail,
 } from './useCheckins'
+import { clearApproveDraft, loadApproveDraft, saveApproveDraft } from './approveDraft'
 
 function getTodayIST(): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -63,15 +64,22 @@ export function ApproveSheet({ open, onClose, detail, onApproved }: ApproveSheet
   const { showToast } = useToast()
   const todayIST = useMemo(() => getTodayIST(), [])
 
-  const [selectedBedId, setSelectedBedId] = useState('')
-  const [stayType, setStayType] = useState<'monthly' | 'short_term'>('monthly')
-  const [rentOverride, setRentOverride] = useState<string | null>(null)
-  const [depositInput, setDepositInput] = useState(() => paiseToRupeeInput(detail.suggested.deposit_paise))
-  const [maintenanceInput, setMaintenanceInput] = useState(() =>
-    paiseToRupeeInput(detail.suggested.maintenance_charge_paise),
+  // Restores what was entered before a discount was requested for this resident (see approveDraft.ts).
+  const [draft] = useState(() => loadApproveDraft(detail.id))
+  const [selectedBedId, setSelectedBedId] = useState(draft?.bedId ?? '')
+  const [stayType, setStayType] = useState<'monthly' | 'short_term'>(draft?.stayType ?? 'monthly')
+  const [rentOverride, setRentOverride] = useState<string | null>(draft?.rent ?? null)
+  const [depositInput, setDepositInput] = useState(
+    () => draft?.deposit ?? paiseToRupeeInput(detail.suggested.deposit_paise),
   )
-  const [checkInDate, setCheckInDate] = useState(todayIST)
-  const [checkoutDate, setCheckoutDate] = useState('')
+  const [maintenanceInput, setMaintenanceInput] = useState(
+    () => draft?.maintenance ?? paiseToRupeeInput(detail.suggested.maintenance_charge_paise),
+  )
+  // A saved check-in date in the past isn't allowed for caretakers: fall back to today.
+  const [checkInDate, setCheckInDate] = useState(() =>
+    draft?.checkIn && draft.checkIn >= todayIST ? draft.checkIn : todayIST,
+  )
+  const [checkoutDate, setCheckoutDate] = useState(draft?.checkout ?? '')
   const [discountReason, setDiscountReason] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [approvedResult, setApprovedResult] = useState<OnboardingApproved | null>(null)
@@ -132,6 +140,8 @@ export function ApproveSheet({ open, onClose, detail, onApproved }: ApproveSheet
 
   const approvedDiscount = matchingDiscounts.find((d) => d.status === 'approved') ?? null
   const pendingDiscount = matchingDiscounts.find((d) => d.status === 'pending') ?? null
+  const rejectedDiscount =
+    !approvedDiscount && !pendingDiscount ? (matchingDiscounts.find((d) => d.status === 'rejected') ?? null) : null
 
   const canComputeProRata =
     stayType === 'monthly' &&
@@ -174,7 +184,16 @@ export function ApproveSheet({ open, onClose, detail, onApproved }: ApproveSheet
         reason,
       })
       setDiscountReason('')
-      showToast('Discount requested from owner', 'success')
+      saveApproveDraft(detail.id, {
+        bedId: selectedBed.id,
+        stayType,
+        rent: rentInput,
+        deposit: depositInput,
+        maintenance: maintenanceInput,
+        checkIn: checkInDate,
+        checkout: checkoutDate,
+      })
+      showToast("Discount requested from owner. You'll be told when they decide.", 'success')
       void discountQuery.refetch()
     } catch (err) {
       setFormError(getErrorMessage(err, 'Unable to request discount.'))
@@ -210,6 +229,7 @@ export function ApproveSheet({ open, onClose, detail, onApproved }: ApproveSheet
         expected_vacate_date: stayType === 'short_term' ? checkoutDate : null,
         discount_request_id: approvedDiscount?.id ?? null,
       })
+      clearApproveDraft(detail.id)
       showToast('Check-in approved', 'success')
       setApprovedResult(res)
     } catch (err) {
@@ -410,10 +430,18 @@ export function ApproveSheet({ open, onClose, detail, onApproved }: ApproveSheet
           </Notice>
         )}
 
+        {rejectedDiscount && (
+          <Notice tone="danger">
+            Owner rejected <Money paise={rejectedDiscount.requested_rent_paise} /> for this bed
+            {rejectedDiscount.decision_note ? `: ${rejectedDiscount.decision_note}` : '.'} Use the floor price, or ask
+            again with a different amount.
+          </Notice>
+        )}
+
         {showWaitingDiscount && (
           <Notice tone="warning">
             <div className="flex items-center justify-between gap-2">
-              <span>Waiting for owner approval</span>
+              <span>Waiting for owner approval. This updates by itself.</span>
               <Button
                 type="button"
                 variant="secondary"

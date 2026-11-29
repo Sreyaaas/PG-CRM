@@ -88,12 +88,15 @@ export function useBedBoard(propertyId: string | undefined) {
   })
 }
 
+/** While the approve sheet waits on a discount, re-check every 15 s so the owner's decision shows by itself. */
 export function useDiscountRequestsList(enabled: boolean) {
   const { membership } = useAuth()
   const orgId = membership?.org_id
   return useQuery({
     queryKey: ['discount-requests', orgId, 'all'],
     enabled: Boolean(orgId) && enabled,
+    refetchInterval: enabled ? 15_000 : false,
+    refetchOnWindowFocus: true,
     retry: false,
     queryFn: async () => {
       const { data } = await apiClient.GET('/api/v1/discount-requests', {
