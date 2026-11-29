@@ -1,13 +1,12 @@
-import { useState } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import {
-  ArrowRight,
-  BedDouble,
+  ArrowUpRight,
+  Banknote,
   Building2,
-  ChevronDown,
   Check,
-  FileSpreadsheet,
+  ChevronDown,
+  ListChecks,
   QrCode,
-  Receipt,
   ShieldCheck,
   Smartphone,
   UserCheck,
@@ -15,156 +14,54 @@ import {
 import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/AuthContext'
 import { RoleRedirect } from './ProtectedRoutes'
+import { LivePreview } from './landing/LivePreview'
+import { Reveal } from './landing/Motion'
+import { useInView, usePageScroll, usePointerParallax, usePrefersReducedMotion } from './landing/hooks'
+import { BankScreen, BedBoardScreen, CashScreen, CheckInPhone, WhyScreen } from './landing/mocks'
 
-type RoleTab = 'caretakers' | 'owners' | 'multi'
-type PreviewTab = 'Today' | 'Bed Board' | 'Check-ins' | 'Dues & Rent' | 'Cash'
+/*
+ * Landing page, modelled on a "rounded cards on a soft grey page" SaaS reference: a sky-and-hills hero card
+ * tinted blue with white type, a live app window, four "why choose" cards, large two-sided feature cards whose
+ * product screens act out their job, a sky banner and a white footer sheet. Neutral greys plus one blue accent.
+ *
+ * Motion carries meaning: words settle into the headline, clouds drift and the hills sit deeper than the text
+ * (scroll and pointer parallax), live events float over the hero, the preview tours its tabs, beds land, a
+ * walk-in checks in, cash counts up and gets signed, bank rows get matched. Under prefers-reduced-motion every
+ * effect lands on its final state (see hooks.ts and the global rule in index.css).
+ */
+const INK = 'text-[#111113]'
+const MUTED = 'text-[#5F5F66]'
+const SUBTLE = 'text-[#8A8A90]'
+const INSET = 'bg-[#F5F5F6]'
+const EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)'
+const PRESS = 'transition-[background-color,color,transform,box-shadow] duration-150 ease-out active:scale-[0.97]'
+const BTN_BLUE = `group inline-flex items-center gap-2 rounded-full border border-white/30 bg-[#3B7DF0] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_10px_24px_-8px_rgb(59_125_240/0.75)] hover:bg-[#2F6FE4] hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_14px_30px_-8px_rgb(59_125_240/0.85)] ${PRESS}`
+const BTN_GLASS = `inline-flex items-center gap-2 rounded-full border border-white/45 bg-white/20 font-medium text-white backdrop-blur-md hover:bg-white/30 ${PRESS}`
+const H2 = 'text-[32px] font-medium leading-[1.12] tracking-[-0.03em] text-[#111113] sm:text-[44px]'
+const enter = (delay: number, ms = 800, name = 'l-rise'): CSSProperties => ({
+  animation: `${name} ${ms}ms ${EASE} ${delay}ms both`,
+})
 
-const PREVIEW_TABS: Record<
-  PreviewTab,
+const WHY = [
   {
-    badge: string
-    kpis: { label: string; value: string; tone?: string }[]
-    cards: { title: string; sub: string; pill: string; highlight?: 'green' | 'amber' }[]
-  }
-> = {
-  Today: {
-    badge: '94% occupied',
-    kpis: [
-      { label: 'Beds Filled', value: '45 / 48' },
-      { label: 'On Notice', value: '2', tone: 'text-amber-700' },
-      { label: 'Pending Dues', value: '₹18,500' },
-    ],
-    cards: [
-      { title: '2 QR check-ins waiting', sub: 'Tap to review & assign beds', pill: 'Review', highlight: 'amber' },
-      { title: '101-B · Available now', sub: 'Floor 1 · ₹10,500/mo', pill: 'Vacant', highlight: 'green' },
-    ],
-  },
-  'Bed Board': {
-    badge: '94% occupied',
-    kpis: [
-      { label: 'Total Beds', value: '48' },
-      { label: 'Vacant', value: '3', tone: 'text-emerald-700' },
-      { label: 'Collected', value: '₹4.82L' },
-    ],
-    cards: [
-      { title: '101-A · Anika Rao', sub: '₹10,500/mo · Bank statement matched', pill: 'Occupied' },
-      { title: '101-B · Available', sub: 'Tap to share QR join link', pill: 'Vacant', highlight: 'green' },
-    ],
-  },
-  'Check-ins': {
-    badge: '2 pending',
-    kpis: [
-      { label: 'Pending', value: '2', tone: 'text-amber-700' },
-      { label: 'Approved', value: '14' },
-      { label: 'Avg. Time', value: '60s' },
-    ],
-    cards: [
-      { title: 'Vikram Sharma', sub: 'Aadhaar uploaded · /join/hsr-a', pill: 'Approve', highlight: 'amber' },
-      { title: 'Sneha Patel', sub: 'ID & emergency contact ready', pill: 'Approve', highlight: 'green' },
-    ],
-  },
-  'Dues & Rent': {
-    badge: '96% collected',
-    kpis: [
-      { label: 'Collected', value: '₹4.82L', tone: 'text-emerald-700' },
-      { label: 'Pending', value: '₹18,500' },
-      { label: 'Overdue', value: '1', tone: 'text-amber-700' },
-    ],
-    cards: [
-      { title: '103-B · Rahul Verma', sub: '₹9,500 due · 3 days overdue', pill: 'Remind', highlight: 'amber' },
-      { title: '101-A · Anika Rao', sub: '₹10,500 paid · UPI verified', pill: 'Paid', highlight: 'green' },
-    ],
-  },
-  Cash: {
-    badge: 'All signed',
-    kpis: [
-      { label: 'Cash in Hand', value: '₹18,500' },
-      { label: 'Handed Over', value: '₹52,000', tone: 'text-emerald-700' },
-      { label: 'Missing', value: '₹0' },
-    ],
-    cards: [
-      { title: 'Ravi (Caretaker)', sub: '2 cash payments logged today', pill: '₹18,500' },
-      { title: 'Last Handover', sub: 'Signed off by owner · 26 Nov', pill: 'Verified', highlight: 'green' },
-    ],
-  },
-}
-
-const ROLES: {
-  id: RoleTab
-  label: string
-  title: string
-  desc: string
-  points: string[]
-  stat: string
-  cta: string
-  to: string
-  icon: typeof UserCheck
-}[] = [
-  {
-    id: 'caretakers',
-    label: 'Caretakers',
-    title: 'Caretakers',
-    desc: 'Log cash on the spot, check vacant beds floor-by-floor, and approve walk-in QR check-ins from any phone.',
-    points: ['Tap any empty bed to share QR', 'One-tap notice & move-out'],
-    stat: 'Works offline',
-    cta: 'Caretaker sign in',
-    to: '/login',
-    icon: UserCheck,
-  },
-  {
-    id: 'owners',
-    label: 'PG Owners',
-    title: 'PG Owners',
+    title: 'Built for Owners',
+    icon: ShieldCheck,
     desc: 'Track real-time occupancy, match bank statements, approve discounts, and see every rupee handed over.',
-    points: ['Automatic bank statement matching', 'Owner-only cash sign-off'],
-    stat: 'Full payment history',
-    cta: 'Get Started',
-    to: '/signup',
-    icon: ShieldCheck,
   },
   {
-    id: 'multi',
-    label: 'Multi-Building',
-    title: 'Multi-Building Ops',
-    desc: 'Switch between properties in one tap while keeping each building’s rent rules, deposits, and staff isolated.',
-    points: ['Per-building QR & UPI', 'Role-scoped staff access'],
-    stat: '1 to 50+ PGs',
-    cta: 'Start free',
-    to: '/signup',
-    icon: Building2,
-  },
-]
-
-const CAPABILITIES = [
-  {
-    icon: ShieldCheck,
-    title: 'No missing cash or silent edits',
-    desc: 'Payments cannot be quietly deleted. Caretakers log cash on the spot, and every rupee stays in their balance until you collect it.',
+    title: 'Easy for Caretakers',
+    icon: UserCheck,
+    desc: 'Log cash on the spot, check vacant beds floor-by-floor, and approve walk-in QR check-ins from any phone.',
   },
   {
-    icon: FileSpreadsheet,
-    title: 'One-click bank statement match',
-    desc: 'Upload your monthly UPI or bank statement CSV to automatically match payments against rent dues and spot mismatches.',
-  },
-  {
-    icon: BedDouble,
-    title: 'Floor-wise live bed board',
-    desc: 'Filter by floor, AC/Non-AC, vacant, or on-notice beds. Tap any vacant bed to copy or open its QR join link.',
-  },
-  {
-    icon: QrCode,
-    title: '60-second gate QR check-in',
-    desc: 'Print one poster per building. Walk-in tenants upload Aadhaar KYC and emergency contacts right in their browser.',
-  },
-  {
-    icon: Receipt,
-    title: 'Clean exit settlements',
-    desc: 'Notice deadlines, deposit deductions, and prorated dues calculated to the rupee—with a shareable WhatsApp receipt.',
-  },
-  {
+    title: 'No App for Residents',
     icon: Smartphone,
-    title: 'Built for spotty hallway Wi-Fi',
-    desc: 'Install as an app on any Android phone or iPhone. Queues actions offline and syncs automatically when back online.',
+    desc: 'Residents scan your building’s QR poster in their phone browser and receive WhatsApp-ready rent receipts.',
+  },
+  {
+    title: 'Ready for Many Buildings',
+    icon: Building2,
+    desc: 'Switch between properties in one tap while keeping each building’s rent rules, deposits, and staff isolated.',
   },
 ] as const
 
@@ -210,7 +107,46 @@ const FAQS = [
   },
 ] as const
 
-const SERIF = { fontFamily: "'Instrument Serif', Georgia, serif" }
+// Live events that float over the hero hills. Same people and amounts as the product screens below.
+const HERO_EVENTS = [
+  {
+    icon: QrCode,
+    title: 'Vikram checked in at the gate',
+    sub: 'HSR Layout · just now',
+    pos: 'left-[5%] bottom-[24%]',
+    depth: 18,
+    bob: 3.6,
+    delay: 1100,
+    live: true,
+  },
+  {
+    icon: Banknote,
+    title: '₹9,500 cash logged',
+    sub: '103-B · by Ravi',
+    pos: 'right-[5%] bottom-[38%]',
+    depth: 26,
+    bob: 4.2,
+    delay: 1350,
+    live: false,
+  },
+  {
+    icon: ListChecks,
+    title: '44 UPI payments matched',
+    sub: 'November statement',
+    pos: 'right-[22%] bottom-[9%]',
+    depth: 12,
+    bob: 3.2,
+    delay: 1600,
+    live: false,
+  },
+] as const
+
+const CLOUDS = [
+  { top: '6%', w: 460, h: 120, dur: 110, delay: -20, o: 0.5 },
+  { top: '20%', w: 300, h: 84, dur: 80, delay: -55, o: 0.4 },
+  { top: '2%', w: 560, h: 140, dur: 140, delay: -95, o: 0.32 },
+  { top: '30%', w: 240, h: 70, dur: 70, delay: -30, o: 0.35 },
+] as const
 
 function isStandalonePwa(): boolean {
   if (typeof window === 'undefined') return false
@@ -220,10 +156,144 @@ function isStandalonePwa(): boolean {
   )
 }
 
+/** Small label above a section heading: a blue tick and a few words. */
+function Eyebrow({ children, light = false }: { children: ReactNode; light?: boolean }) {
+  return (
+    <p className={`flex items-center gap-2 text-[13px] font-medium ${light ? 'text-white/90' : INK}`}>
+      <span aria-hidden="true" className={`h-4 w-1 rounded-full ${light ? 'bg-white/80' : 'bg-[#3B7DF0]'}`} />
+      {children}
+    </p>
+  )
+}
+
+/** Soft white clouds drifting across a sky card. Each is three blurred blobs. */
+function Clouds() {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+      <div style={{ transform: 'translate3d(calc(var(--mx, 0) * -10px), calc(var(--my, 0) * -6px), 0)' }}>
+        {CLOUDS.map((c, i) => (
+          <div
+            key={i}
+            className="absolute left-0"
+            style={{
+              top: c.top,
+              width: c.w,
+              height: c.h,
+              opacity: c.o,
+              filter: 'blur(18px)',
+              animation: `l-drift ${c.dur}s linear ${c.delay}s infinite`,
+            }}
+          >
+            <span className="absolute bottom-0 left-0 h-[70%] w-[55%] rounded-full bg-white" />
+            <span className="absolute bottom-0 left-[28%] h-full w-[45%] rounded-full bg-white" />
+            <span className="absolute bottom-0 right-0 h-[60%] w-[45%] rounded-full bg-white" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Sky-and-hills art tinted to a deep blue sky (a flat multiply layer, so the greens stay green). */
+function SkyArt({ parallax = false }: { parallax?: boolean }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute -inset-x-4 -bottom-4 top-0 will-change-transform"
+      style={{
+        backgroundImage: 'url(/hero-hills.png)',
+        backgroundSize: 'cover',
+        backgroundPosition: 'center bottom',
+        transform: parallax
+          ? 'translate3d(calc(var(--mx, 0) * -8px), calc(var(--sy, 0) * 0.16px), 0) scale(1.06)'
+          : undefined,
+      }}
+    >
+      <div className="absolute inset-0 bg-[#2F6FE4] opacity-50 mix-blend-multiply" />
+    </div>
+  )
+}
+
+/** Large white card: copy and a button on one side, a product screen on a grey inset on the other. */
+function FeatureCard({
+  title,
+  body,
+  points,
+  flip = false,
+  children,
+}: {
+  title: string
+  body: string
+  points: string[]
+  flip?: boolean
+  children: ReactNode
+}) {
+  const [ref, inView] = useInView<HTMLDivElement>({ threshold: 0.12 })
+  return (
+    <div ref={ref} className={`l-reveal ${inView ? 'is-in' : ''} grid gap-2 rounded-[32px] bg-white p-2 sm:p-2.5 lg:grid-cols-2`}>
+      <div className={`flex flex-col justify-center px-5 py-8 sm:px-10 sm:py-12 ${flip ? 'lg:order-2' : ''}`}>
+        <h3 className={`text-[26px] font-medium leading-[1.15] tracking-[-0.025em] sm:text-[30px] ${INK}`}>{title}</h3>
+        <p className={`mt-3 max-w-md text-[15px] leading-relaxed ${MUTED}`}>{body}</p>
+        <ul className={`mt-6 space-y-3 text-[15px] ${INK}`}>
+          {points.map((pt, i) => (
+            <li key={pt} className="flex items-center gap-3" style={inView ? enter(250 + i * 110, 600) : { opacity: 0 }}>
+              <Check className="size-[18px] shrink-0 text-[#3B7DF0]" strokeWidth={3} />
+              {pt}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-8">
+          <Link to="/signup" className={`${BTN_BLUE} px-6 py-2.5 text-[14px]`}>
+            Get Started
+          </Link>
+        </div>
+      </div>
+      <div
+        className={`flex items-center justify-center overflow-hidden rounded-[24px] ${INSET} p-4 sm:p-8 lg:min-h-[460px] ${flip ? 'lg:order-1' : ''}`}
+      >
+        {children}
+      </div>
+    </div>
+  )
+}
+
+/** One before/after row: the old way gets struck through, then the new way lands with a check. */
+function CompareRow({ topic, before, after }: { topic: string; before: string; after: string }) {
+  const [ref, inView] = useInView<HTMLDivElement>({ threshold: 0.6 })
+  return (
+    <div
+      ref={ref}
+      className="grid gap-2 border-t border-dashed border-[#E4E4E7] py-5 first:border-t-0 sm:grid-cols-[200px_minmax(0,1fr)_minmax(0,1fr)] sm:items-center sm:gap-6 sm:first:border-t"
+    >
+      <span className="text-[15.5px] font-medium">{topic}</span>
+      <span className={`text-[14.5px] ${SUBTLE}`}>
+        <span className="font-medium sm:hidden">Before: </span>
+        <span
+          className={`line-through decoration-[1.5px] transition-[text-decoration-color] delay-200 duration-700 ease-out ${
+            inView ? 'decoration-[#A1A1AA]' : 'decoration-transparent'
+          }`}
+        >
+          {before}
+        </span>
+      </span>
+      <span className="flex items-start gap-3 text-[14.5px] sm:items-center">
+        <span className="mt-0.5 inline-flex sm:mt-0" style={inView ? enter(650, 420, 'l-check') : { opacity: 0 }}>
+          <Check className="size-[18px] shrink-0 text-[#3B7DF0]" strokeWidth={3} />
+        </span>
+        <span style={inView ? enter(700, 600) : { opacity: 0 }}>{after}</span>
+      </span>
+    </div>
+  )
+}
+
 export function LandingPage() {
   const { session } = useAuth()
-  const [activeRole, setActiveRole] = useState<RoleTab>('owners')
-  const [activePreview, setActivePreview] = useState<PreviewTab>('Bed Board')
+  const scrolled = usePageScroll()
+  const heroRef = usePointerParallax<HTMLElement>()
+  const reduced = usePrefersReducedMotion()
+  const [whyRef, whyInView] = useInView<HTMLDivElement>({ threshold: 0.15 })
+  const [wordmarkRef, wordmarkInView] = useInView<HTMLParagraphElement>({ threshold: 0.1, rootMargin: '0px' })
+  const [activeWhy, setActiveWhy] = useState(0)
   const [openFaq, setOpenFaq] = useState<number | null>(0)
 
   if (session) {
@@ -234,566 +304,499 @@ export function LandingPage() {
     return <Navigate to="/login" replace />
   }
 
-  return (
-    <div className="min-h-dvh bg-white text-[#0A0A0A] antialiased selection:bg-[#0A0A0A]/10">
-      {/* MeetSense-inspired Sky + Rolling Hills Hero */}
-      <div
-        className="relative overflow-hidden bg-[#D8EBF4]"
-        style={{
-          backgroundImage: 'url(/hero-hills.png)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center bottom',
-        }}
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#DCEEF7]/90 via-[#E6F2F8]/55 to-transparent"
-        />
+  // Headline: each word settles in from a blur; the app icon springs into its slot mid-sentence.
+  const headline: (string | 'ICON' | 'BR')[] = ['Every', 'Bed', 'ICON', 'and', 'Every', 'Rupee,', 'BR', 'Accounted', 'For']
+  let wordIndex = 0
 
-        {/* Transparent Top Navbar */}
-        <header className="relative z-10 mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
+  return (
+    <div id="top" className={`min-h-dvh bg-[#F1F1F2] font-display ${INK} antialiased selection:bg-[#3B7DF0]/25`}>
+      {/* Reading progress */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[3px] origin-left bg-[#3B7DF0]"
+        style={{ transform: 'scaleX(var(--sp, 0))' }}
+      />
+
+      {/* Top bar: full width at the top, then it tucks into a floating frosted pill */}
+      <div className="sticky top-0 z-50 px-3 pt-2 sm:pt-3">
+        <header
+          className={`mx-auto flex h-14 items-center justify-between gap-4 rounded-full transition-[max-width,background-color,box-shadow,padding] duration-300 ease-out ${
+            scrolled
+              ? 'max-w-4xl bg-white/75 pl-4 pr-2 shadow-[0_1px_2px_rgb(0_0_0/0.05),0_12px_32px_-12px_rgb(0_0_0/0.18)] backdrop-blur-xl'
+              : 'max-w-6xl bg-transparent px-2 sm:px-4'
+          }`}
+        >
           <Link to="/" className="flex items-center gap-2">
-            <img src="/favicon.svg" alt="Nivas OS" className="size-7 rounded-lg shadow-xs" />
-            <span className="text-[16px] font-bold tracking-[-0.02em] text-[#0A0A0A]">
-              Nivas OS
-            </span>
+            <img src="/favicon.svg" alt="Nivas OS" className="size-7 rounded-lg" />
+            <span className="text-[18px] font-semibold tracking-[-0.01em]">Nivas OS</span>
           </Link>
 
-          <nav className="hidden items-center gap-8 text-[13px] font-medium text-[#27272A] md:flex">
-            <a href="#roles" className="transition-colors hover:text-[#0A0A0A]">
-              Who it&apos;s for
+          <nav
+            className={`hidden items-center gap-0.5 rounded-full p-1 text-[13.5px] font-medium transition-colors duration-300 md:flex ${
+              scrolled ? 'bg-transparent' : 'bg-[#E4E4E7]'
+            }`}
+          >
+            <a href="#top" className="rounded-full bg-white px-4 py-1.5 shadow-[0_1px_2px_rgb(0_0_0/0.06)]">
+              Home
             </a>
-            <a href="#features" className="transition-colors hover:text-[#0A0A0A]">
-              Features
-            </a>
-            <a href="#faq" className="transition-colors hover:text-[#0A0A0A]">
-              FAQ
-            </a>
-            <Link to="/privacy" className="transition-colors hover:text-[#0A0A0A]">
-              Privacy
-            </Link>
+            {[
+              { href: '#why', label: 'Why Nivas' },
+              { href: '#features', label: 'Features' },
+              { href: '#faq', label: 'FAQ' },
+            ].map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className={`rounded-full px-4 py-1.5 ${MUTED} transition-colors duration-150 hover:bg-white/70 hover:text-[#111113]`}
+              >
+                {item.label}
+              </a>
+            ))}
           </nav>
 
           <div className="flex items-center gap-2">
             <Link
               to="/login"
-              className="rounded-full bg-white/90 px-4 py-1.5 text-[12.5px] font-semibold text-[#0A0A0A] shadow-xs backdrop-blur-sm transition hover:bg-white"
+              className={`rounded-full bg-white px-5 py-2 text-[13.5px] font-medium shadow-[0_1px_2px_rgb(0_0_0/0.06)] hover:bg-[#FAFAFA] ${PRESS}`}
             >
-              Sign in
+              Login
             </Link>
             <Link
               to="/signup"
-              className="inline-flex items-center gap-1 rounded-full bg-[#0A0A0A] px-4 py-1.5 text-[12.5px] font-semibold text-white shadow-xs transition hover:bg-[#27272A]"
+              className={`${BTN_BLUE} overflow-hidden whitespace-nowrap py-2 text-[13.5px] transition-[max-width,padding,opacity] duration-300 ${
+                scrolled ? 'max-w-[140px] px-4 opacity-100' : 'pointer-events-none max-w-0 border-0 px-0 opacity-0'
+              }`}
+              tabIndex={scrolled ? 0 : -1}
+              aria-hidden={!scrolled}
             >
-              Start Free
-              <ArrowRight className="size-3.5" />
+              Get Started
             </Link>
           </div>
         </header>
-
-        {/* Centered Headline & Pill CTAs */}
-        <section className="relative z-10 mx-auto max-w-3xl px-4 pt-12 text-center sm:px-6 sm:pt-16">
-          <h1
-            style={SERIF}
-            className="text-[48px] font-normal leading-[1.0] tracking-[-0.02em] text-[#0A0A0A] sm:text-[68px]"
-          >
-            Run your PG.
-            <br />
-            Stay on track.
-          </h1>
-
-          <p className="mx-auto mt-3.5 max-w-md text-[14.5px] leading-relaxed text-[#3F3F46] sm:text-[15.5px]">
-            Tracks beds, QR walk-in KYC, bank CSV reconciliation, and caretaker
-            cash handovers automatically.
-          </p>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            <Link
-              to="/signup"
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#0A0A0A] px-5 py-2.5 text-[13px] font-semibold text-white shadow-sm transition hover:bg-[#27272A]"
-            >
-              Get Started
-              <ArrowRight className="size-3.5" />
-            </Link>
-            <Link
-              to="/login"
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-5 py-2.5 text-[13px] font-semibold text-[#0A0A0A] shadow-xs backdrop-blur-sm transition hover:bg-white"
-            >
-              Sign in
-            </Link>
-          </div>
-        </section>
-
-        {/* Floating App Window over the hills */}
-        <div className="relative z-10 mx-auto mt-10 max-w-4xl px-4 sm:px-6 lg:px-8">
-          <div className="overflow-hidden rounded-t-2xl border border-b-0 border-black/10 bg-white shadow-[0_24px_70px_-15px_rgba(0,0,0,0.28)]">
-            <div className="flex items-center justify-between border-b border-[#F4F4F5] px-5 py-3">
-              <div className="flex items-center gap-2">
-                <img src="/favicon.svg" alt="" className="size-5 rounded" />
-                <span className="text-[12.5px] font-semibold text-[#0A0A0A]">
-                  Nivas OS — HSR Layout Building A
-                </span>
-              </div>
-              <span className="rounded-full bg-[#F4F4F5] px-2.5 py-0.5 text-[11px] font-semibold text-[#3F3F46]">
-                {PREVIEW_TABS[activePreview].badge}
-              </span>
-            </div>
-
-            {/* Mobile preview switcher */}
-            <div className="flex gap-1.5 overflow-x-auto border-b border-[#F4F4F5] px-3.5 py-2 sm:hidden">
-              {(Object.keys(PREVIEW_TABS) as PreviewTab[]).map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setActivePreview(item)}
-                  className={
-                    activePreview === item
-                      ? 'shrink-0 rounded-full bg-[#0A0A0A] px-3 py-1 text-[11.5px] font-semibold text-white'
-                      : 'shrink-0 rounded-full bg-[#F4F4F5] px-3 py-1 text-[11.5px] font-medium text-[#52525B]'
-                  }
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-
-            <div className="grid sm:grid-cols-[165px_minmax(0,1fr)]">
-              <aside className="hidden border-r border-[#F4F4F5] p-3 text-[12px] sm:block">
-                <div className="space-y-1">
-                  {(Object.keys(PREVIEW_TABS) as PreviewTab[]).map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => setActivePreview(item)}
-                      className={
-                        activePreview === item
-                          ? 'w-full rounded-lg bg-[#0A0A0A] px-3 py-1.5 text-left font-semibold text-white transition cursor-pointer'
-                          : 'w-full rounded-lg px-3 py-1.5 text-left font-medium text-[#71717A] transition hover:bg-[#F4F4F5] hover:text-[#0A0A0A] cursor-pointer'
-                      }
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
-              </aside>
-
-              <div className="p-3.5 sm:p-5">
-                <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                  {PREVIEW_TABS[activePreview].kpis.map((kpi) => (
-                    <div key={kpi.label} className="rounded-xl border border-[#E4E4E7] p-2.5 sm:p-3">
-                      <p className="text-[10.5px] font-medium text-[#71717A] sm:text-[11px]">
-                        {kpi.label}
-                      </p>
-                      <p className={`mt-0.5 text-[18px] font-bold tabular-nums sm:text-[22px] ${kpi.tone ?? ''}`}>
-                        {kpi.value}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {PREVIEW_TABS[activePreview].cards.map((card) => (
-                    <div
-                      key={card.title}
-                      className={
-                        card.highlight === 'green'
-                          ? 'rounded-xl border border-emerald-200 bg-emerald-50/50 p-3'
-                          : card.highlight === 'amber'
-                            ? 'rounded-xl border border-amber-200 bg-amber-50/50 p-3'
-                            : 'rounded-xl border border-[#E4E4E7] p-3'
-                      }
-                    >
-                      <div className="flex items-center justify-between text-[12px]">
-                        <span className="font-bold tabular-nums">{card.title}</span>
-                        <span
-                          className={
-                            card.highlight === 'green'
-                              ? 'rounded-full bg-emerald-100 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-800'
-                              : card.highlight === 'amber'
-                                ? 'rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800'
-                                : 'rounded-full bg-[#F4F4F5] px-2 py-0.5 text-[10.5px] font-semibold'
-                          }
-                        >
-                          {card.pill}
-                        </span>
-                      </div>
-                      <p
-                        className={
-                          card.highlight === 'green'
-                            ? 'mt-1 text-[11.5px] text-emerald-800'
-                            : card.highlight === 'amber'
-                              ? 'mt-1 text-[11.5px] text-amber-800'
-                              : 'mt-1 text-[11.5px] text-[#71717A]'
-                        }
-                      >
-                        {card.sub}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
       </div>
 
-      {/* Euphoria-inspired 3-Card Role Switcher */}
-      <section id="roles" className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#71717A]">
-            For PG Owners &amp; Caretakers
-          </p>
-
-          <h2
-            style={SERIF}
-            className="mt-3 text-[36px] font-normal leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] sm:text-[48px]"
-          >
-            Nivas OS Turns Scattered{' '}
-            <span className="text-[#A1A1AA]">WhatsApp</span> Into{' '}
-            <span className="text-[#A1A1AA]">Structured</span> Execution
-          </h2>
+      {/* Hero card */}
+      <div className="px-2 pt-2 sm:px-3">
+        <section
+          ref={heroRef}
+          className="relative mx-auto max-w-[1360px] overflow-hidden rounded-[24px] bg-[#5B8EE6] sm:rounded-[32px]"
+        >
+          <SkyArt parallax={!reduced} />
+          <Clouds />
 
           <div
-            role="tablist"
-            aria-label="Choose role"
-            className="mt-7 inline-flex flex-wrap justify-center gap-2"
-          >
-            {ROLES.map((r) => {
-              const selected = activeRole === r.id
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setActiveRole(r.id)}
-                  className={
-                    selected
-                      ? 'inline-flex items-center gap-1.5 rounded-full bg-[#0A0A0A] px-4 py-1.5 text-[12.5px] font-semibold text-white transition cursor-pointer'
-                      : 'inline-flex items-center gap-1.5 rounded-full border border-[#E4E4E7] bg-white px-4 py-1.5 text-[12.5px] font-medium text-[#52525B] hover:text-[#0A0A0A] cursor-pointer'
+            className="relative mx-auto flex max-w-5xl flex-col items-center px-4 pb-[280px] pt-20 text-center sm:px-6 sm:pb-[380px] sm:pt-24"
+            style={
+              reduced
+                ? undefined
+                : {
+                    opacity: 'clamp(0, calc(1 - var(--sy, 0) / 620), 1)',
+                    transform: 'translate3d(0, calc(var(--sy, 0) * 0.22px), 0)',
                   }
+            }
+          >
+            <h1 className="text-[40px] font-medium leading-[1.1] tracking-[-0.035em] text-white sm:text-[64px]">
+              {headline.map((token, i) => {
+                if (token === 'BR') return <br key={i} className="hidden sm:block" />
+                if (token === 'ICON')
+                  return (
+                    <span
+                      key={i}
+                      className="mx-[0.16em] inline-flex size-[0.95em] translate-y-[0.12em] items-center justify-center rounded-[0.24em] border border-white/50 bg-white/20 align-baseline shadow-[0_12px_30px_-10px_rgb(17_17_19/0.45)] backdrop-blur-md"
+                      style={enter(420, 900, 'l-pop')}
+                    >
+                      <img src="/favicon.svg" alt="" className="size-[0.58em] rounded-[0.12em]" />
+                    </span>
+                  )
+                const delay = 140 + wordIndex++ * 75
+                return (
+                  <span key={i}>
+                    <span className="inline-block" style={enter(delay, 900, 'l-word')}>
+                      {token}
+                    </span>{' '}
+                  </span>
+                )
+              })}
+            </h1>
+
+            <p
+              className="mx-auto mt-5 max-w-lg text-[15.5px] leading-relaxed text-white/85 sm:text-[16.5px]"
+              style={enter(780)}
+            >
+              Beds, walk-in check-ins, bank statement matching and caretaker cash, in one app built to help your PG
+              stop leaks.
+            </p>
+
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3" style={enter(900)}>
+              <Link to="/signup" className={`${BTN_BLUE} py-2.5 pl-6 pr-2.5 text-[14.5px]`}>
+                Get Started
+                <span className="inline-flex size-7 items-center justify-center rounded-full bg-white text-[#3B7DF0] transition-transform duration-200 ease-out group-hover:rotate-45">
+                  <ArrowUpRight className="size-4" />
+                </span>
+              </Link>
+              <Link to="/login" className={`${BTN_GLASS} px-6 py-3 text-[14.5px]`}>
+                Sign In
+              </Link>
+            </div>
+          </div>
+
+          {/* Live events over the hills (desktop): each floats at its own depth */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden lg:block">
+            {HERO_EVENTS.map((ev) => {
+              const Icon = ev.icon
+              return (
+                <div
+                  key={ev.title}
+                  className={`absolute ${ev.pos}`}
+                  style={{
+                    transform: `translate3d(calc(var(--mx, 0) * ${ev.depth}px), calc(var(--my, 0) * ${ev.depth * 0.6}px), 0)`,
+                  }}
                 >
-                  {r.label}
-                </button>
+                  <div style={enter(ev.delay, 900)}>
+                    <div
+                      className="flex items-center gap-3 rounded-2xl border border-white/70 bg-white/75 py-2.5 pl-2.5 pr-4 shadow-[0_18px_40px_-16px_rgb(17_17_19/0.4)] backdrop-blur-xl"
+                      style={{ animation: `l-bob ${ev.bob}s ease-in-out infinite alternate` }}
+                    >
+                      <span className="inline-flex size-9 items-center justify-center rounded-xl bg-[#3B7DF0]/10 text-[#3B7DF0]">
+                        <Icon className="size-[18px]" strokeWidth={2} />
+                      </span>
+                      <span className="text-left">
+                        <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#111113]">
+                          {ev.title}
+                          {ev.live && (
+                            <span
+                              className="size-1.5 rounded-full bg-emerald-500"
+                              style={{ animation: 'l-live 1.6s ease-in-out infinite' }}
+                            />
+                          )}
+                        </span>
+                        <span className="block text-[11.5px] text-[#5F5F66]">{ev.sub}</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
               )
             })}
           </div>
+        </section>
+      </div>
+
+      {/* Live app window */}
+      <section className="mx-auto max-w-4xl px-4 pt-16 sm:px-6 sm:pt-24 lg:px-8">
+        <Reveal>
+          <p className={`text-center text-[14px] font-medium ${MUTED}`}>A live look at one building</p>
+        </Reveal>
+        <div className="mt-6">
+          <LivePreview />
+        </div>
+      </section>
+
+      {/* Why choose: four cards, the open one shows a product screen */}
+      <section id="why" className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-24 sm:px-6 sm:pt-36 lg:px-8">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
+          <Reveal>
+            <Eyebrow>Why choose Nivas OS?</Eyebrow>
+            <h2 className={`mt-4 ${H2}`}>Made for Real PG Operations</h2>
+          </Reveal>
+          <Reveal delay={120} className="lg:justify-self-end">
+            <p className={`max-w-md text-[15px] leading-relaxed ${MUTED}`}>
+              Designed around how Indian PGs actually run, from the gate check-in to the final deposit refund.
+            </p>
+          </Reveal>
         </div>
 
-        <div className="mt-12 grid items-stretch gap-5 md:grid-cols-3">
-          {ROLES.map((card) => {
-            const isSelected = activeRole === card.id
-            const Icon = card.icon
+        <div ref={whyRef} className="mt-10 flex flex-col gap-3 lg:h-[390px] lg:flex-row">
+          {WHY.map((w, i) => {
+            const on = activeWhy === i
+            const Icon = w.icon
             return (
               <div
-                key={card.id}
-                onClick={() => setActiveRole(card.id)}
-                className={
-                  isSelected
-                    ? 'flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-[#0A0A0A] bg-[#0A0A0A] text-white shadow-2xl transition-all md:-translate-y-2'
-                    : 'flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-[#E4E4E7] bg-white text-[#0A0A0A] shadow-xs transition-all hover:border-[#D4D4D8]'
-                }
+                key={w.title}
+                onMouseEnter={() => setActiveWhy(i)}
+                className={`overflow-hidden rounded-[26px] bg-white p-2 transition-[flex-grow,box-shadow] duration-300 ease-in-out ${
+                  on ? 'shadow-[0_18px_40px_-22px_rgb(0_0_0/0.3)] lg:flex-[1.55]' : 'lg:flex-1'
+                }`}
+                style={whyInView ? enter(i * 90, 700) : { opacity: 0 }}
               >
-                <div className="p-6 sm:p-7">
-                  <div
-                    className={
-                      isSelected
-                        ? 'inline-flex size-9 items-center justify-center rounded-full bg-white text-[#0A0A0A]'
-                        : 'inline-flex size-9 items-center justify-center rounded-full bg-[#0A0A0A] text-white'
-                    }
-                  >
-                    <Icon className="size-4" />
+                {on ? (
+                  <div className="anim-fade flex h-full flex-col [animation-delay:120ms] [animation-fill-mode:backwards]">
+                    <div className={`flex flex-1 items-center justify-center rounded-[20px] ${INSET} p-4`}>
+                      <div className="w-full max-w-[300px]">
+                        <WhyScreen index={i} />
+                      </div>
+                    </div>
+                    <div className="px-3 pb-3 pt-4">
+                      <h3 className="text-[17px] font-medium tracking-[-0.01em]">{w.title}</h3>
+                      <p className={`mt-1 text-[13.5px] leading-relaxed ${MUTED}`}>{w.desc}</p>
+                    </div>
                   </div>
-
-                  <h3 className="mt-5 text-[19px] font-bold tracking-[-0.01em]">
-                    {card.title}
-                  </h3>
-                  <p
-                    className={
-                      isSelected
-                        ? 'mt-2 text-[13.5px] leading-relaxed text-white/70'
-                        : 'mt-2 text-[13.5px] leading-relaxed text-[#52525B]'
-                    }
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setActiveWhy(i)}
+                    className="group flex h-full w-full items-center gap-4 rounded-[20px] p-4 text-left lg:flex-col lg:items-start lg:justify-between"
                   >
-                    {card.desc}
-                  </p>
-
-                  <ul className="mt-5 space-y-2 text-[13px]">
-                    {card.points.map((pt) => (
-                      <li key={pt} className="flex items-center gap-2">
-                        <Check
-                          className={
-                            isSelected ? 'size-3.5 text-white' : 'size-3.5 text-[#0A0A0A]'
-                          }
-                        />
-                        <span className={isSelected ? 'text-white/90' : 'text-[#3F3F46]'}>
-                          {pt}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div
-                  className={
-                    isSelected
-                      ? 'flex items-center justify-between bg-white px-6 py-3.5 text-[12.5px] font-semibold text-[#0A0A0A]'
-                      : 'flex items-center justify-between border-t border-[#F4F4F5] px-6 py-3.5 text-[12.5px] font-semibold text-[#0A0A0A]'
-                  }
-                >
-                  <span className="text-[#71717A]">{card.stat}</span>
-                  <Link
-                    to={card.to}
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1 hover:underline"
-                  >
-                    {card.cta}
-                    <ArrowRight className="size-3.5" />
-                  </Link>
-                </div>
+                    <span className="text-[30px] font-medium leading-none tracking-[-0.03em] text-[#111113]/10 tabular-nums lg:text-[44px]">
+                      0{i + 1}.
+                    </span>
+                    <Icon
+                      aria-hidden="true"
+                      className="hidden size-24 self-center text-[#111113]/[0.08] transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-105 lg:block"
+                      strokeWidth={1}
+                    />
+                    <span className={`text-[15px] font-medium ${MUTED}`}>{w.title}</span>
+                  </button>
+                )}
               </div>
             )
           })}
         </div>
       </section>
 
-      {/* Capabilities Grid */}
-      <section id="features" className="border-t border-[#F4F4F5] bg-[#FAFAFA] py-20 sm:py-24">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#71717A]">
-              Platform Capabilities
-            </p>
-            <h2
-              style={SERIF}
-              className="mt-3 text-[36px] font-normal leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] sm:text-[48px]"
-            >
-              Built to <span className="text-[#A1A1AA]">Stop Leaks</span>, Not
-              Just Store Names
-            </h2>
-            <p className="mt-3 text-[15px] text-[#52525B]">
-              Every feature is designed around real Indian PG operations—from
-              gate check-in to final deposit refund.
-            </p>
-          </div>
+      {/* Features: big two-sided cards whose screens act out the job */}
+      <section id="features" className="mx-auto max-w-6xl scroll-mt-24 px-4 pt-24 sm:px-6 sm:pt-36 lg:px-8">
+        <Reveal className="mx-auto flex max-w-2xl flex-col items-center text-center">
+          <Eyebrow>Powerful features</Eyebrow>
+          <h2 className={`mt-4 ${H2}`}>
+            Everything Your PG Needs
+            <br className="hidden sm:block" /> to Run Without Leaks
+          </h2>
+          <p className={`mt-4 max-w-md text-[15px] leading-relaxed ${MUTED}`}>
+            Beds, check-ins, cash and bank payments, all in one place your whole team can use.
+          </p>
+        </Reveal>
 
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {CAPABILITIES.map((cap, index) => (
-              <div
-                key={cap.title}
-                className="rounded-2xl border border-[#E4E4E7] bg-white p-6 transition hover:border-[#D4D4D8]"
-              >
-                <span className="text-[12px] font-semibold tracking-wider text-[#A1A1AA] tabular-nums">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <h3 className="mt-3 text-[16px] font-bold text-[#0A0A0A]">
-                  {cap.title}
-                </h3>
-                <p className="mt-1.5 text-[13.5px] leading-relaxed text-[#52525B]">
-                  {cap.desc}
-                </p>
-              </div>
+        <div className="mt-14 space-y-4">
+          <FeatureCard
+            title="Live Bed Board"
+            body="Filter by floor, AC/Non-AC, vacant, or on-notice beds. Tap any vacant bed to copy or open its QR join link."
+            points={['See every floor at a glance', 'Spot vacant and on-notice beds', 'Share a bed’s QR link']}
+          >
+            <BedBoardScreen />
+          </FeatureCard>
+
+          <FeatureCard
+            flip
+            title="60-Second Gate Check-in"
+            body="Print one poster per building. Walk-in tenants upload Aadhaar KYC and emergency contacts right in their browser."
+            points={['No app for residents', 'Aadhaar KYC and emergency contact', 'You approve and assign the bed']}
+          >
+            <CheckInPhone />
+          </FeatureCard>
+
+          <FeatureCard
+            title="Cash Handover"
+            body="Payments cannot be quietly deleted. Caretakers log cash on the spot, and every rupee stays in their balance until you collect it."
+            points={['Timestamped cash log', 'Owner-only handover sign-off', 'Discounts need your approval']}
+          >
+            <CashScreen />
+          </FeatureCard>
+
+          <FeatureCard
+            flip
+            title="Bank Statement Match"
+            body="Upload your monthly UPI or bank statement CSV to automatically match payments against rent dues and spot mismatches."
+            points={['One upload a month', 'Matches payments against rent dues', 'Flags mismatches to check']}
+          >
+            <BankScreen />
+          </FeatureCard>
+        </div>
+      </section>
+
+      {/* Before vs after */}
+      <section className="mx-auto max-w-6xl px-4 pt-24 sm:px-6 sm:pt-36 lg:px-8">
+        <Reveal className="mx-auto flex max-w-2xl flex-col items-center text-center">
+          <Eyebrow>Why switch</Eyebrow>
+          <h2 className={`mt-4 ${H2}`}>
+            From WhatsApp &amp; Excel
+            <br className="hidden sm:block" /> to One System
+          </h2>
+        </Reveal>
+
+        <Reveal delay={100}>
+          <div className="mt-12 rounded-[32px] bg-white px-5 py-4 sm:px-10 sm:py-6">
+            <div className={`hidden grid-cols-[200px_minmax(0,1fr)_minmax(0,1fr)] gap-6 py-3 text-[13px] font-medium sm:grid ${SUBTLE}`}>
+              <span />
+              <span>Before</span>
+              <span className="text-[#3B7DF0]">With Nivas OS</span>
+            </div>
+            {COMPARISON.map((row) => (
+              <CompareRow key={row.topic} {...row} />
             ))}
           </div>
-        </div>
+        </Reveal>
       </section>
 
-      {/* Before vs After Comparison */}
-      <section className="border-t border-[#F4F4F5] py-20 sm:py-24">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#71717A]">
-              Why Switch
-            </p>
-            <h2
-              style={SERIF}
-              className="mt-3 text-[36px] font-normal leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] sm:text-[46px]"
-            >
-              From <span className="text-[#A1A1AA]">WhatsApp &amp; Excel</span>{' '}
-              to One System
-            </h2>
-          </div>
+      {/* FAQ */}
+      <section id="faq" className="mx-auto max-w-3xl scroll-mt-24 px-4 pt-24 sm:px-6 sm:pt-36">
+        <Reveal className="flex flex-col items-center text-center">
+          <Eyebrow>FAQ</Eyebrow>
+          <h2 className={`mt-4 ${H2}`}>Questions Owners Ask Us</h2>
+        </Reveal>
 
-          <div className="mt-10 overflow-hidden rounded-2xl border border-[#E4E4E7]">
-            <div className="hidden grid-cols-3 border-b border-[#E4E4E7] bg-[#FAFAFA] px-5 py-3 text-[12px] font-bold uppercase tracking-wider text-[#71717A] sm:grid">
-              <span>Workflow</span>
-              <span>Before (Manual)</span>
-              <span className="text-[#0A0A0A]">With Nivas OS</span>
-            </div>
-            <div className="divide-y divide-[#F4F4F5] text-[13.5px]">
-              {COMPARISON.map((row) => (
+        <div className="mt-10 space-y-2">
+          {FAQS.map((item, idx) => {
+            const isOpen = openFaq === idx
+            return (
+              <Reveal key={item.q} delay={idx * 70} y={12}>
                 <div
-                  key={row.topic}
-                  className="grid gap-1.5 px-4 py-4 sm:grid-cols-3 sm:items-center sm:gap-4 sm:px-5"
-                >
-                  <span className="font-semibold text-[#0A0A0A]">{row.topic}</span>
-                  <span className="text-[#71717A]">
-                    <span className="font-medium text-[#A1A1AA] sm:hidden">Before: </span>
-                    {row.before}
-                  </span>
-                  <span className="inline-flex items-start gap-2 font-medium text-[#0A0A0A] sm:items-center">
-                    <Check className="mt-0.5 size-4 shrink-0 text-emerald-700 sm:mt-0" />
-                    {row.after}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* FAQ Section */}
-      <section id="faq" className="border-t border-[#F4F4F5] bg-[#FAFAFA] py-20 sm:py-24">
-        <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
-          <div className="text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#71717A]">
-              Common Questions
-            </p>
-            <h2
-              style={SERIF}
-              className="mt-3 text-[34px] font-normal leading-[1.08] tracking-[-0.02em] text-[#0A0A0A] sm:text-[44px]"
-            >
-              Frequently Asked Questions
-            </h2>
-          </div>
-
-          <div className="mt-10 space-y-3">
-            {FAQS.map((item, idx) => {
-              const isOpen = openFaq === idx
-              return (
-                <div
-                  key={item.q}
-                  className="overflow-hidden rounded-2xl border border-[#E4E4E7] bg-white"
+                  className={`rounded-[22px] bg-white px-5 transition-shadow duration-300 sm:px-6 ${
+                    isOpen ? 'shadow-[0_14px_36px_-20px_rgb(0_0_0/0.25)]' : ''
+                  }`}
                 >
                   <button
                     type="button"
                     aria-expanded={isOpen}
+                    aria-controls={`faq-${idx}`}
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-[15px] font-semibold text-[#0A0A0A] cursor-pointer"
+                    className="flex w-full items-center justify-between gap-4 py-5 text-left text-[16px] font-medium"
                   >
                     <span>{item.q}</span>
-                    <ChevronDown
-                      className={`size-4 shrink-0 text-[#71717A] transition-transform ${
-                        isOpen ? 'rotate-180' : ''
+                    <span
+                      className={`inline-flex size-7 shrink-0 items-center justify-center rounded-full transition-colors duration-200 ${
+                        isOpen ? 'bg-[#3B7DF0] text-white' : 'bg-[#F1F1F2] text-[#8A8A90]'
                       }`}
-                    />
+                    >
+                      <ChevronDown
+                        className={`size-4 transition-transform duration-300 ease-out ${isOpen ? 'rotate-180' : ''}`}
+                      />
+                    </span>
                   </button>
-                  {isOpen && (
-                    <div className="border-t border-[#F4F4F5] px-5 py-4 text-[14px] leading-relaxed text-[#52525B]">
-                      {item.a}
-                    </div>
-                  )}
+                  <div
+                    id={`faq-${idx}`}
+                    aria-hidden={!isOpen}
+                    className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out ${
+                      isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                    }`}
+                  >
+                    <p className={`overflow-hidden text-[15px] leading-relaxed ${MUTED}`}>
+                      <span className="block pb-5">{item.a}</span>
+                    </p>
+                  </div>
                 </div>
-              )
-            })}
-          </div>
+              </Reveal>
+            )
+          })}
         </div>
       </section>
 
-      {/* Closing CTA */}
-      <section className="mx-auto max-w-4xl px-4 py-20 text-center sm:px-6">
-        <h2
-          style={SERIF}
-          className="text-[38px] font-normal leading-[1.06] tracking-[-0.02em] text-[#0A0A0A] sm:text-[50px]"
-        >
-          Ready to run a calmer PG?
-        </h2>
-        <p className="mx-auto mt-3 max-w-md text-[15px] text-[#52525B]">
-          Create your owner account in 30 seconds, add your first building, and
-          print your gate QR poster today.
-        </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Link
-            to="/signup"
-            className="inline-flex items-center gap-2 rounded-full bg-[#0A0A0A] px-6 py-3 text-[13.5px] font-semibold text-white shadow-sm transition hover:bg-[#27272A]"
-          >
-            Get Started Free
-            <ArrowRight className="size-4" />
-          </Link>
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-2 rounded-full border border-[#E4E4E7] bg-white px-6 py-3 text-[13.5px] font-semibold text-[#0A0A0A] transition hover:bg-[#F4F4F5]"
-          >
-            Sign in
-          </Link>
-        </div>
-      </section>
-
-      {/* Illustrated Multi-Column Footer matching Hero Theme */}
-      <footer
-        className="relative overflow-hidden bg-[#0E2F26] text-white"
-        style={{
-          backgroundImage: 'url(/footer-art.png)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center bottom',
-        }}
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0C2921]/92 via-[#0E3329]/70 to-transparent"
-        />
-
-        <div className="relative z-10 mx-auto max-w-6xl px-4 pb-24 pt-12 sm:px-6 sm:pb-48 sm:pt-16 lg:px-8">
-          <div className="grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]">
-            <div className="col-span-2 lg:col-span-1">
-              <Link to="/" className="flex items-center gap-2.5">
-                <img src="/favicon.svg" alt="Nivas OS" className="size-7 rounded-lg" />
-                <span className="text-[17px] font-bold tracking-[-0.02em] text-white">
-                  Nivas OS
-                </span>
-              </Link>
-              <p className="mt-3 max-w-xs text-[13.5px] leading-relaxed text-white/75">
-                The operating system for Indian PG &amp; hostel owners—built to
-                stop cash leaks, automate check-ins, and keep every bed accounted for.
+      {/* Closing banner: the same sky and hills */}
+      <section className="mx-auto max-w-6xl px-4 pt-24 sm:px-6 sm:pt-36 lg:px-8">
+        <Reveal y={40}>
+          <div className="relative overflow-hidden rounded-[32px] bg-[#5B8EE6] text-white">
+            <SkyArt />
+            <Clouds />
+            <div className="relative flex flex-col items-center px-5 pb-40 pt-16 text-center sm:pb-56 sm:pt-20">
+              <Eyebrow light>Ready to run a calmer PG?</Eyebrow>
+              <h2 className="mt-4 max-w-2xl text-[32px] font-medium leading-[1.12] tracking-[-0.03em] sm:text-[48px]">
+                Give Your PG the Tools
+                <br className="hidden sm:block" /> to Stop Every Leak
+              </h2>
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-white/85">
+                Create your owner account in 30 seconds, add your first building, and print your gate QR poster
+                today.
               </p>
-            </div>
-
-            <div>
-              <p className="text-[13px] font-semibold text-white">Product</p>
-              <ul className="mt-3 space-y-2 text-[13px] text-white/75">
-                <li><a href="#features" className="transition-colors hover:text-white">Bed Board</a></li>
-                <li><a href="#features" className="transition-colors hover:text-white">QR Gate Check-in</a></li>
-                <li><a href="#features" className="transition-colors hover:text-white">Bank CSV Match</a></li>
-                <li><a href="#features" className="transition-colors hover:text-white">Cash Handover</a></li>
-                <li><a href="#features" className="transition-colors hover:text-white">Exit Settlements</a></li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-[13px] font-semibold text-white">Solutions</p>
-              <ul className="mt-3 space-y-2 text-[13px] text-white/75">
-                <li><a href="#roles" className="transition-colors hover:text-white">PG Owners</a></li>
-                <li><a href="#roles" className="transition-colors hover:text-white">Caretakers</a></li>
-                <li><a href="#roles" className="transition-colors hover:text-white">Multi-Building Ops</a></li>
-                <li><a href="#roles" className="transition-colors hover:text-white">Student Hostels</a></li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-[13px] font-semibold text-white">Platform</p>
-              <ul className="mt-3 space-y-2 text-[13px] text-white/75">
-                <li><a href="#features" className="transition-colors hover:text-white">Capabilities</a></li>
-                <li><a href="#faq" className="transition-colors hover:text-white">FAQ</a></li>
-                <li><Link to="/login" className="transition-colors hover:text-white">Sign in</Link></li>
-                <li><Link to="/signup" className="transition-colors hover:text-white">Create account</Link></li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-[13px] font-semibold text-white">Legal</p>
-              <ul className="mt-3 space-y-2 text-[13px] text-white/75">
-                <li><Link to="/privacy" className="transition-colors hover:text-white">Privacy Policy</Link></li>
-                <li><Link to="/privacy" className="transition-colors hover:text-white">DPDP Act, 2023</Link></li>
-                <li><Link to="/privacy" className="transition-colors hover:text-white">Data Security (RLS)</Link></li>
-                <li><a href="mailto:privacy@nivasos.in" className="transition-colors hover:text-white">Grievance Officer</a></li>
-              </ul>
+              <div className="mt-8 flex flex-wrap justify-center gap-3">
+                <Link to="/signup" className={`${BTN_BLUE} py-2.5 pl-6 pr-2.5 text-[14.5px]`}>
+                  Get Started
+                  <span className="inline-flex size-7 items-center justify-center rounded-full bg-white text-[#3B7DF0] transition-transform duration-200 ease-out group-hover:rotate-45">
+                    <ArrowUpRight className="size-4" />
+                  </span>
+                </Link>
+                <Link to="/login" className={`${BTN_GLASS} px-6 py-3 text-[14.5px]`}>
+                  Sign In
+                </Link>
+              </div>
             </div>
           </div>
+        </Reveal>
+      </section>
 
-          <div className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-6 text-[12.5px] text-white/70">
+      {/* Footer: a white sheet with a large top radius and a giant wordmark rising out of the bottom */}
+      <footer className="mt-24 overflow-hidden rounded-t-[36px] bg-white sm:mt-36 sm:rounded-t-[64px]">
+        <div className="mx-auto max-w-6xl px-4 pt-14 sm:px-6 sm:pt-16 lg:px-8">
+          <div className="flex items-center justify-between gap-4 border-b border-dashed border-[#E4E4E7] pb-8">
+            <Link to="/" className="flex items-center gap-2.5">
+              <img src="/favicon.svg" alt="Nivas OS" className="size-7 rounded-lg" />
+              <span className="text-[19px] font-semibold tracking-[-0.01em]">Nivas OS</span>
+            </Link>
+            <Link
+              to="/signup"
+              className={`rounded-full bg-[#F1F1F2] px-4 py-2 text-[13.5px] font-medium hover:bg-[#E8E8EA] ${PRESS}`}
+            >
+              Create account
+            </Link>
+          </div>
+
+          <div className="mt-10 grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
+            <p className={`col-span-2 max-w-xs text-[14px] leading-relaxed lg:col-span-1 ${MUTED}`}>
+              The operating system for Indian PG &amp; hostel owners—built to stop cash leaks, automate check-ins, and
+              keep every bed accounted for.
+            </p>
+
+            {[
+              {
+                head: 'Product',
+                links: [
+                  ['Bed Board', '#features'],
+                  ['QR Gate Check-in', '#features'],
+                  ['Bank CSV Match', '#features'],
+                  ['Cash Handover', '#features'],
+                ],
+              },
+              {
+                head: 'Solutions',
+                links: [
+                  ['PG Owners', '#why'],
+                  ['Caretakers', '#why'],
+                  ['Multi-Building Ops', '#why'],
+                  ['FAQ', '#faq'],
+                ],
+              },
+              {
+                head: 'Legal',
+                links: [
+                  ['Privacy Policy', '/privacy'],
+                  ['DPDP Act, 2023', '/privacy'],
+                  ['Data Security (RLS)', '/privacy'],
+                  ['Grievance Officer', 'mailto:privacy@nivasos.in'],
+                ],
+              },
+            ].map((col) => (
+              <div key={col.head}>
+                <p className="text-[14px] font-medium">{col.head}</p>
+                <ul className={`mt-3 space-y-2 text-[14px] ${MUTED}`}>
+                  {col.links.map(([label, href]) => (
+                    <li key={label}>
+                      {href.startsWith('/') ? (
+                        <Link to={href} className="transition-colors hover:text-[#111113]">
+                          {label}
+                        </Link>
+                      ) : (
+                        <a href={href} className="transition-colors hover:text-[#111113]">
+                          {label}
+                        </a>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          <div className={`mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-dashed border-[#E4E4E7] pt-6 text-[13px] ${SUBTLE}`}>
             <span>© 2026 Nivas OS. All rights reserved.</span>
             <span>Built in India for PG &amp; Hostel Operators</span>
           </div>
+
+          <p
+            ref={wordmarkRef}
+            aria-hidden="true"
+            className="-mb-[0.18em] mt-10 select-none whitespace-nowrap text-center text-[21vw] font-semibold leading-[0.9] tracking-[-0.06em] text-[#E6E6EA] lg:text-[250px]"
+            style={wordmarkInView ? enter(0, 1100) : { opacity: 0 }}
+          >
+            Nivas OS
+          </p>
         </div>
       </footer>
     </div>
