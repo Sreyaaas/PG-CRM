@@ -179,3 +179,21 @@ describe('Close the day', () => {
     expect(decodeURIComponent(share.getAttribute('href') ?? '')).toContain('Cash in hand to give you: ₹10,800')
   })
 })
+
+describe('Settings > App version', () => {
+  test('shows the build and reports the result of a manual update check', async () => {
+    const { AppVersionCard } = await import('@/features/settings/AppVersionCard')
+    const { setSwRegistration } = await import('@/offline/appVersion')
+    const { fireEvent } = await import('@testing-library/react')
+    const reg = { update: vi.fn(async () => {}), installing: null, waiting: null } as unknown as ServiceWorkerRegistration
+    setSwRegistration(reg)
+    render(<AppVersionCard installed />)
+    const card = screen.getByLabelText('App version')
+    expect(within(card).getByText(/Build \w+ · installed app/)).toBeInTheDocument()
+    fireEvent.click(within(card).getByRole('button', { name: 'Check for updates' }))
+    expect(await within(card).findByText("You're on the latest version.")).toBeInTheDocument()
+    expect(reg.update).toHaveBeenCalledTimes(1)
+    setSwRegistration(undefined)
+    cleanup()
+  })
+})

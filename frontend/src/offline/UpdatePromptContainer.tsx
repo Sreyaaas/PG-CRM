@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { setSwRegistration } from './appVersion'
 import { isUserBusy, reloadWhenAway } from './safeReload'
 import { UpdatePrompt } from './UpdatePrompt'
 
@@ -23,6 +24,7 @@ export function UpdatePromptContainer() {
       stopWaiting.current = reloadWhenAway()
     },
     onRegisteredSW(_url, registration) {
+      setSwRegistration(registration)
       if (!registration) return
       let last = 0
       const check = () => {
@@ -31,6 +33,10 @@ export function UpdatePromptContainer() {
         void registration.update().catch(() => {})
       }
       document.addEventListener('visibilitychange', check)
+      // iOS resumes installed apps in different ways (sometimes from the back/forward cache, sometimes only a focus).
+      window.addEventListener('pageshow', check)
+      window.addEventListener('focus', check)
+      window.addEventListener('online', check)
       window.setInterval(check, 10 * 60_000)
     },
   })

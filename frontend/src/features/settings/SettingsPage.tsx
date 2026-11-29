@@ -38,6 +38,7 @@ import {
   type ThemeChoice,
 } from './appearance'
 import { useInstallPrompt } from './installPrompt'
+import { AppVersionCard } from './AppVersionCard'
 
 const APP_VERSION = '1.0.0'
 
@@ -475,6 +476,8 @@ export function SettingsPage() {
           />
         </CardBody>
       </Card>
+
+      <AppVersionCard installed={isStandalone} />
 
       {/* Install app */}
       {!isStandalone && (
