@@ -23,7 +23,7 @@ export function AuthLayout({
     <div
       className="relative flex min-h-dvh flex-col overflow-hidden bg-[#D8EBF4] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-[#0A0A0A]"
       style={{
-        backgroundImage: 'url(/hero-hills.png)',
+        backgroundImage: 'url(/landing/signin.jpg)',
         backgroundSize: 'cover',
         backgroundPosition: 'center bottom',
       }}

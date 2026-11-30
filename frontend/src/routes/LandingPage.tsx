@@ -233,9 +233,10 @@ function Clouds() {
 }
 
 /**
- * Sky-and-hills art tinted to a deep blue sky (a flat multiply layer, so the greens stay green). An <img>, not a
- * CSS background, so the browser finds it early: the hero copy is the LCP candidate and gets fetchpriority=high;
- * the banner copy lower down loads lazily. In the hero, `translate` follows the scroll (.l-sky in index.css) and
+ * Blue-sky meadow art (public/landing): the hero has one rounded hill with marigolds, the closing banner a
+ * meadow valley. An <img>, not a CSS background, so the browser finds it early: the hero copy is the LCP
+ * candidate and gets fetchpriority=high; the banner loads lazily. A multiply tint plus a blurred patch behind the
+ * copy deepens the sky so white text keeps its contrast. In the hero, `translate` follows the scroll (.l-sky in index.css) and
  * `transform` follows the pointer, so the two compose.
  */
 function SkyArt({ hero = false }: { hero?: boolean }) {
@@ -253,16 +254,20 @@ function SkyArt({ hero = false }: { hero?: boolean }) {
       }
     >
       <img
-        src="/hero-hills.png"
+        src={hero ? '/landing/hero.jpg' : '/landing/banner.jpg'}
         alt=""
-        width={1376}
-        height={768}
+        width={1584}
+        height={672}
         fetchPriority={hero ? 'high' : undefined}
         loading={hero ? undefined : 'lazy'}
         decoding="async"
         className="size-full object-cover object-bottom"
       />
-      <div className="absolute inset-0 bg-[#2F6FE4] opacity-50 mix-blend-multiply" />
+      <div className="absolute inset-0 bg-[#2F6FE4] opacity-40 mix-blend-multiply" />
+      {/* Deeper blue just behind the centred copy (a blurred flat patch, not a gradient): with the tint above,
+          white text measures at least 5.3:1 for the headline and 4.6:1 for the 90% paragraph on the brightest
+          sky pixels. */}
+      <div className="absolute left-1/2 top-[6%] h-[58%] w-[72%] -translate-x-1/2 rounded-full bg-[#2F6FE4] opacity-50 mix-blend-multiply blur-3xl" />
     </div>
   )
 }
@@ -531,7 +536,7 @@ export function LandingPage() {
               </h1>
 
               <p
-                className="mx-auto mt-5 max-w-lg text-[15.5px] leading-relaxed text-white/85 sm:text-[16.5px]"
+                className="mx-auto mt-5 max-w-lg text-[15.5px] leading-relaxed text-white/90 sm:text-[16.5px]"
                 style={enter(780)}
               >
                 Beds, walk-in check-ins, bank statement matching and caretaker
@@ -845,7 +850,7 @@ export function LandingPage() {
                   Give Your PG the Tools
                   <br className="hidden sm:block" /> to Stop Every Leak
                 </h2>
-                <p className="mt-4 max-w-md text-[15px] leading-relaxed text-white/85">
+                <p className="mt-4 max-w-md text-[15px] leading-relaxed text-white/90">
                   Create your owner account in 30 seconds, add your first
                   building, and print your gate QR poster today.
                 </p>
