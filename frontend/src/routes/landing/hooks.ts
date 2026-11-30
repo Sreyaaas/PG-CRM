@@ -1,11 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 
 const REDUCED_QUERY = '(prefers-reduced-motion: reduce)'
 
@@ -27,20 +20,6 @@ export function usePrefersReducedMotion(): boolean {
     return () => mq.removeEventListener?.('change', onChange)
   }, [])
   return reduced
-}
-
-/**
- * True when the visitor pressed the page's "Pause motion" button. Looping product screens, the preview tour and
- * the CSS loops (clouds, bobbing cards, live dots) stop; WCAG 2.2.2 needs this control even when the OS
- * reduced-motion setting is off.
- */
-export const MotionPausedContext = createContext(false)
-
-/** Paused by the visitor, or the OS asks for less motion: loops show their final state and stay still. */
-export function useMotionPaused(): boolean {
-  const paused = useContext(MotionPausedContext)
-  const reduced = usePrefersReducedMotion()
-  return paused || reduced
 }
 
 function supportsScrollTimeline(): boolean {
@@ -211,25 +190,21 @@ export function usePointerParallax<
 }
 
 /**
- * A step counter that advances every `interval` ms while `active`, wrapping after `steps` and holding the last
- * step for `hold` ms. Used by the product screens that act out their job (check-in steps, bank row scan).
+ * A step counter that advances every `interval` ms while `active` and stops for good at `steps`. Used by the
+ * product screens that act out their job once (check-in steps, bank row scan). Keep steps * interval under
+ * five seconds: nothing on the page loops, so it needs no pause control (WCAG 2.2.2).
  */
-export function useLoopingStep(
+export function usePlayOnceStep(
   active: boolean,
   steps: number,
   interval: number,
-  hold: number,
 ): number {
   const [step, setStep] = useState(0)
   useEffect(() => {
-    if (!active) return
-    const delay = step >= steps ? hold : interval
-    const t = window.setTimeout(
-      () => setStep((s) => (s >= steps ? 0 : s + 1)),
-      delay,
-    )
+    if (!active || step >= steps) return
+    const t = window.setTimeout(() => setStep((s) => s + 1), interval)
     return () => window.clearTimeout(t)
-  }, [active, step, steps, interval, hold])
+  }, [active, step, steps, interval])
   return step
 }
 

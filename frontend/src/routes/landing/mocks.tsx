@@ -1,7 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Check, CircleAlert, QrCode, Upload } from 'lucide-react'
 import { CountUp } from './Motion'
-import { rupees, useInView, useLoopingStep, useMotionPaused } from './hooks'
+import {
+  rupees,
+  useInView,
+  usePlayOnceStep,
+  usePrefersReducedMotion,
+} from './hooks'
 
 /*
  * Product screens for the landing page. Each one acts out its job once it scrolls into view: beds appear, a
@@ -143,18 +148,14 @@ export function CheckInPhone() {
     once: false,
     threshold: 0.45,
   })
-  const paused = useMotionPaused()
-  const loop = useLoopingStep(inView && !paused, 4, 850, 2600)
-  const step = paused ? 4 : loop
+  const reduced = usePrefersReducedMotion()
+  const played = usePlayOnceStep(inView && !reduced, 4, 850)
+  const step = reduced ? 4 : played
   const sent = step === 4
   const ready = step >= 3
 
   return (
-    <div
-      ref={ref}
-      className="l-bob w-full max-w-[290px]"
-      style={{ '--dur': '3.4s' } as CSSProperties}
-    >
+    <div ref={ref} className="w-full max-w-[290px]">
       <div className="rounded-[26px] bg-[#111113] p-2 shadow-[0_28px_50px_-20px_rgb(0_0_0/0.55)]">
         <div className="overflow-hidden rounded-[18px] bg-white">
           <div className="bg-[#F6F6F7] px-4 pb-4 pt-5">
@@ -327,10 +328,10 @@ export function BankScreen() {
     once: false,
     threshold: 0.45,
   })
-  const paused = useMotionPaused()
+  const reduced = usePrefersReducedMotion()
   const rows = STATEMENT.length
-  const loop = useLoopingStep(inView && !paused, rows + 1, 700, 3200)
-  const step = paused ? rows + 1 : loop
+  const played = usePlayOnceStep(inView && !reduced, rows + 1, 700)
+  const step = reduced ? rows + 1 : played
   const resolved = Math.max(0, step - 1)
   const scanning = step >= 1 && resolved < rows
   const done = resolved === rows

@@ -410,22 +410,6 @@
     transform: none;
   }
 }
-@keyframes l-bob {
-  from {
-    transform: translateY(-6px);
-  }
-  to {
-    transform: translateY(6px);
-  }
-}
-@keyframes l-drift {
-  from {
-    transform: translateX(-120%);
-  }
-  to {
-    transform: translateX(110vw);
-  }
-}
 @keyframes l-fill {
   from {
     transform: scaleX(0);
@@ -516,21 +500,15 @@
   }
 }
 
-/* Decorative loops (clouds, bobbing cards, live dots, the vacant-bed pulse) run longer than five seconds, so
-   they only start for visitors without a reduced-motion preference and stop with the page's "Pause motion"
-   button (data-motion="paused" on .l-root, WCAG 2.2.2). */
+/* Short attention cues: live dots blink three times (4.8 s) and the vacant bed pulses twice (3.6 s), then they
+   rest. Nothing on the page loops, so it needs no pause control (WCAG 2.2.2), and they only run for visitors
+   without a reduced-motion preference. */
 @media (prefers-reduced-motion: no-preference) {
-  .l-root:not([data-motion='paused']) .l-drift {
-    animation: l-drift var(--dur, 90s) linear var(--delay, 0s) infinite;
+  .l-live {
+    animation: l-live 1.6s ease-in-out 3;
   }
-  .l-root:not([data-motion='paused']) .l-bob {
-    animation: l-bob var(--dur, 3.6s) ease-in-out infinite alternate;
-  }
-  .l-root:not([data-motion='paused']) .l-live {
-    animation: l-live 1.6s ease-in-out infinite;
-  }
-  .l-root:not([data-motion='paused']) .l-ring {
-    animation: l-ring 1.8s ease-out var(--delay, 0s) infinite;
+  .l-ring {
+    animation: l-ring 1.8s ease-out var(--delay, 0s) 2;
   }
 }
 

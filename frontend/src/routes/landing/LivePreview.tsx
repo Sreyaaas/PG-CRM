@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useInView, useMotionPaused, useScrollProgress } from './hooks'
+import { useInView, usePrefersReducedMotion, useScrollProgress } from './hooks'
 
 type PreviewTab = 'Today' | 'Bed Board' | 'Check-ins' | 'Dues & Rent' | 'Cash'
 
@@ -133,7 +133,7 @@ const EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)'
 /**
  * The live app window. It tilts up from the page as it scrolls in (a CSS view timeline, with useScrollProgress
  * as the fallback), then plays a tour of its tabs (a fill line under the active tab shows the timer) until the
- * visitor picks a tab or pauses the page's motion.
+ * visitor picks a tab or the tour has shown every tab once.
  */
 export function LivePreview() {
   const tiltRef = useScrollProgress<HTMLDivElement>(0.3)
@@ -141,17 +141,24 @@ export function LivePreview() {
     once: false,
     threshold: 0.5,
   })
-  const paused = useMotionPaused()
+  const reduced = usePrefersReducedMotion()
   const [active, setActive] = useState<PreviewTab>('Today')
   const [touched, setTouched] = useState(false)
-  const touring = inView && !touched && !paused
+  const [toured, setToured] = useState(false)
+  const touring = inView && !touched && !toured && !reduced
 
+  // One pass through the tabs, back to the first, then it stops. Picking a tab stops it at once.
   useEffect(() => {
     if (!touring) return
-    const t = window.setTimeout(
-      () => setActive((a) => TABS[(TABS.indexOf(a) + 1) % TABS.length]),
-      DWELL_MS,
-    )
+    const t = window.setTimeout(() => {
+      const next = TABS.indexOf(active) + 1
+      if (next >= TABS.length) {
+        setActive(TABS[0])
+        setToured(true)
+      } else {
+        setActive(TABS[next])
+      }
+    }, DWELL_MS)
     return () => window.clearTimeout(t)
   }, [touring, active])
 
