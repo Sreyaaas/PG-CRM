@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/google-sans';
 
 /*
  * Marigold design tokens.
@@ -166,6 +167,8 @@
 
 @theme inline {
   --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Display face for marketing and auth headlines only; the app UI stays on --font-sans. */
+  --font-display: 'Google Sans Variable', 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
 
   --color-page: var(--page);
   --color-surface: var(--surface);
@@ -352,6 +355,233 @@
 /* iOS: the keyboard is open (see lib/keyboardInset.ts). The tab bar would float above it and hide the field. */
 :root[data-keyboard='open'] [data-bottom-nav] {
   display: none;
+}
+
+/* Landing page motion (routes/LandingPage.tsx). Every effect settles to its end state under reduced motion,
+   via the global rule below that clamps durations. */
+.l-reveal {
+  opacity: 0;
+  transform: translateY(var(--y, 20px));
+  filter: blur(6px);
+  transition:
+    opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms),
+    transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms),
+    filter 700ms cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms);
+}
+.l-reveal.is-in {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+@keyframes l-word {
+  from {
+    opacity: 0;
+    transform: translateY(0.35em);
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes l-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-14deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.1) rotate(4deg);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes l-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes l-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes l-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgb(16 185 129 / 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgb(16 185 129 / 0);
+  }
+}
+@keyframes l-swap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes l-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.9) rotate(-20deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-8deg);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-8deg);
+  }
+}
+@keyframes l-check {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes l-live {
+  50% {
+    opacity: 0.3;
+  }
+}
+@keyframes l-sky {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 16vh;
+  }
+}
+@keyframes l-hero-out {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 0;
+    translate: 0 136px;
+  }
+}
+@keyframes l-tilt {
+  from {
+    opacity: 0.3;
+    transform: rotateX(26deg) scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Short attention cues: live dots blink three times (4.8 s) and the vacant bed pulses twice (3.6 s), then they
+   rest. Nothing on the page loops, so it needs no pause control (WCAG 2.2.2), and they only run for visitors
+   without a reduced-motion preference. */
+@media (prefers-reduced-motion: no-preference) {
+  .l-live {
+    animation: l-live 1.6s ease-in-out 3;
+  }
+  .l-ring {
+    animation: l-ring 1.8s ease-out var(--delay, 0s) 2;
+  }
+}
+
+/* Scroll-linked effects. The base rules read fallback variables that hooks.ts only writes in browsers without
+   scroll-driven animations (and never under reduced motion, so these rest in their final state). Browsers with
+   support run the native timelines below instead; animations override the base values. */
+.l-progress {
+  transform-origin: 0 50%;
+  transform: scaleX(var(--sp, 0));
+}
+.l-sky {
+  translate: 0 calc(var(--sy, 0) * 0.16px);
+}
+.l-hero-copy {
+  opacity: clamp(0, calc(1 - var(--sy, 0) / 620), 1);
+  translate: 0 calc(var(--sy, 0) * 0.22px);
+}
+.l-tilt {
+  transform-origin: center top;
+  transform: rotateX(calc((1 - var(--p, 1)) * 26deg)) scale(calc(0.88 + var(--p, 1) * 0.12));
+  opacity: calc(0.3 + var(--p, 1) * 0.7);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+    .l-progress {
+      animation: l-fill auto linear both;
+      animation-timeline: scroll(root);
+    }
+    .l-sky {
+      animation: l-sky linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 100vh;
+    }
+    .l-hero-copy {
+      animation: l-hero-out linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 620px;
+    }
+  }
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .l-tilt {
+      animation: l-tilt linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+  }
+}
+
+/* Keep keyboard-focused controls clear of the sticky header (WCAG 2.4.11). */
+html:has(.l-root) {
+  scroll-padding-top: 6rem;
+}
+
+/* FAQ: native <details>, so answers stay findable with find-in-page. The open/close height animation is a
+   progressive enhancement (interpolate-size); other browsers open instantly. */
+.l-faq::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+.l-faq:not([open])::details-content {
+  block-size: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .l-faq::details-content {
+    transition:
+      block-size,
+      content-visibility,
+      display;
+    transition-duration: 0.3s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
