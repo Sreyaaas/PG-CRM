@@ -264,7 +264,7 @@ function SkyArt({ hero = false }: { hero?: boolean }) {
         className="size-full object-cover object-bottom"
       />
       <div className="absolute inset-0 bg-[#2F6FE4] opacity-40 mix-blend-multiply" />
-      {/* Deeper blue just behind the centred copy (a blurred flat patch, not a gradient): with the tint above,
+      {/* Deeper blue just behind the centred copy (one blurred patch of flat colour): with the tint above,
           white text measures at least 5.3:1 for the headline and 4.6:1 for the 90% paragraph on the brightest
           sky pixels. */}
       <div className="absolute left-1/2 top-[6%] h-[58%] w-[72%] -translate-x-1/2 rounded-full bg-[#2F6FE4] opacity-50 mix-blend-multiply blur-3xl" />
