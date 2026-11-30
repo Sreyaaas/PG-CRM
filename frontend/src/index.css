@@ -487,6 +487,124 @@
     opacity: 0.3;
   }
 }
+@keyframes l-sky {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 16vh;
+  }
+}
+@keyframes l-hero-out {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 0;
+    translate: 0 136px;
+  }
+}
+@keyframes l-tilt {
+  from {
+    opacity: 0.3;
+    transform: rotateX(26deg) scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Decorative loops (clouds, bobbing cards, live dots, the vacant-bed pulse) run longer than five seconds, so
+   they only start for visitors without a reduced-motion preference and stop with the page's "Pause motion"
+   button (data-motion="paused" on .l-root, WCAG 2.2.2). */
+@media (prefers-reduced-motion: no-preference) {
+  .l-root:not([data-motion='paused']) .l-drift {
+    animation: l-drift var(--dur, 90s) linear var(--delay, 0s) infinite;
+  }
+  .l-root:not([data-motion='paused']) .l-bob {
+    animation: l-bob var(--dur, 3.6s) ease-in-out infinite alternate;
+  }
+  .l-root:not([data-motion='paused']) .l-live {
+    animation: l-live 1.6s ease-in-out infinite;
+  }
+  .l-root:not([data-motion='paused']) .l-ring {
+    animation: l-ring 1.8s ease-out var(--delay, 0s) infinite;
+  }
+}
+
+/* Scroll-linked effects. The base rules read fallback variables that hooks.ts only writes in browsers without
+   scroll-driven animations (and never under reduced motion, so these rest in their final state). Browsers with
+   support run the native timelines below instead; animations override the base values. */
+.l-progress {
+  transform-origin: 0 50%;
+  transform: scaleX(var(--sp, 0));
+}
+.l-sky {
+  translate: 0 calc(var(--sy, 0) * 0.16px);
+}
+.l-hero-copy {
+  opacity: clamp(0, calc(1 - var(--sy, 0) / 620), 1);
+  translate: 0 calc(var(--sy, 0) * 0.22px);
+}
+.l-tilt {
+  transform-origin: center top;
+  transform: rotateX(calc((1 - var(--p, 1)) * 26deg)) scale(calc(0.88 + var(--p, 1) * 0.12));
+  opacity: calc(0.3 + var(--p, 1) * 0.7);
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+    .l-progress {
+      animation: l-fill auto linear both;
+      animation-timeline: scroll(root);
+    }
+    .l-sky {
+      animation: l-sky linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 100vh;
+    }
+    .l-hero-copy {
+      animation: l-hero-out linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px 620px;
+    }
+  }
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .l-tilt {
+      animation: l-tilt linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+  }
+}
+
+/* Keep keyboard-focused controls clear of the sticky header (WCAG 2.4.11). */
+html:has(.l-root) {
+  scroll-padding-top: 6rem;
+}
+
+/* FAQ: native <details>, so answers stay findable with find-in-page. The open/close height animation is a
+   progressive enhancement (interpolate-size); other browsers open instantly. */
+.l-faq::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+.l-faq:not([open])::details-content {
+  block-size: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .l-faq::details-content {
+    transition:
+      block-size,
+      content-visibility,
+      display;
+    transition-duration: 0.3s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -1,5 +1,5 @@
-import { useEffect, useState, type CSSProperties } from 'react'
-import { useInView, usePrefersReducedMotion, useScrollProgress } from './hooks'
+import { useEffect, useState } from 'react'
+import { useInView, useMotionPaused, useScrollProgress } from './hooks'
 
 type PreviewTab = 'Today' | 'Bed Board' | 'Check-ins' | 'Dues & Rent' | 'Cash'
 
@@ -8,7 +8,12 @@ const PREVIEW_TABS: Record<
   {
     badge: string
     kpis: { label: string; value: string; tone?: string }[]
-    cards: { title: string; sub: string; pill: string; highlight?: 'green' | 'amber' }[]
+    cards: {
+      title: string
+      sub: string
+      pill: string
+      highlight?: 'green' | 'amber'
+    }[]
   }
 > = {
   Today: {
@@ -19,8 +24,18 @@ const PREVIEW_TABS: Record<
       { label: 'Pending Dues', value: '₹18,500' },
     ],
     cards: [
-      { title: '2 QR check-ins waiting', sub: 'Tap to review & assign beds', pill: 'Review', highlight: 'amber' },
-      { title: '101-B · Available now', sub: 'Floor 1 · ₹10,500/mo', pill: 'Vacant', highlight: 'green' },
+      {
+        title: '2 QR check-ins waiting',
+        sub: 'Tap to review & assign beds',
+        pill: 'Review',
+        highlight: 'amber',
+      },
+      {
+        title: '101-B · Available now',
+        sub: 'Floor 1 · ₹10,500/mo',
+        pill: 'Vacant',
+        highlight: 'green',
+      },
     ],
   },
   'Bed Board': {
@@ -31,8 +46,17 @@ const PREVIEW_TABS: Record<
       { label: 'Collected', value: '₹4.82L' },
     ],
     cards: [
-      { title: '101-A · Anika Rao', sub: '₹10,500/mo · Bank statement matched', pill: 'Occupied' },
-      { title: '101-B · Available', sub: 'Tap to share QR join link', pill: 'Vacant', highlight: 'green' },
+      {
+        title: '101-A · Anika Rao',
+        sub: '₹10,500/mo · Bank statement matched',
+        pill: 'Occupied',
+      },
+      {
+        title: '101-B · Available',
+        sub: 'Tap to share QR join link',
+        pill: 'Vacant',
+        highlight: 'green',
+      },
     ],
   },
   'Check-ins': {
@@ -43,8 +67,18 @@ const PREVIEW_TABS: Record<
       { label: 'Avg. Time', value: '60s' },
     ],
     cards: [
-      { title: 'Vikram Sharma', sub: 'Aadhaar uploaded · /join/hsr-a', pill: 'Approve', highlight: 'amber' },
-      { title: 'Sneha Patel', sub: 'ID & emergency contact ready', pill: 'Approve', highlight: 'green' },
+      {
+        title: 'Vikram Sharma',
+        sub: 'Aadhaar uploaded · /join/hsr-a',
+        pill: 'Approve',
+        highlight: 'amber',
+      },
+      {
+        title: 'Sneha Patel',
+        sub: 'ID & emergency contact ready',
+        pill: 'Approve',
+        highlight: 'green',
+      },
     ],
   },
   'Dues & Rent': {
@@ -55,8 +89,18 @@ const PREVIEW_TABS: Record<
       { label: 'Overdue', value: '1', tone: 'text-amber-700' },
     ],
     cards: [
-      { title: '103-B · Rahul Verma', sub: '₹9,500 due · 3 days overdue', pill: 'Remind', highlight: 'amber' },
-      { title: '101-A · Anika Rao', sub: '₹10,500 paid · UPI verified', pill: 'Paid', highlight: 'green' },
+      {
+        title: '103-B · Rahul Verma',
+        sub: '₹9,500 due · 3 days overdue',
+        pill: 'Remind',
+        highlight: 'amber',
+      },
+      {
+        title: '101-A · Anika Rao',
+        sub: '₹10,500 paid · UPI verified',
+        pill: 'Paid',
+        highlight: 'green',
+      },
     ],
   },
   Cash: {
@@ -67,8 +111,17 @@ const PREVIEW_TABS: Record<
       { label: 'Missing', value: '₹0' },
     ],
     cards: [
-      { title: 'Ravi (Caretaker)', sub: '2 cash payments logged today', pill: '₹18,500' },
-      { title: 'Last Handover', sub: 'Signed off by owner · 26 Nov', pill: 'Verified', highlight: 'green' },
+      {
+        title: 'Ravi (Caretaker)',
+        sub: '2 cash payments logged today',
+        pill: '₹18,500',
+      },
+      {
+        title: 'Last Handover',
+        sub: 'Signed off by owner · 26 Nov',
+        pill: 'Verified',
+        highlight: 'green',
+      },
     ],
   },
 }
@@ -78,20 +131,27 @@ const DWELL_MS = 3800
 const EASE = 'cubic-bezier(0.2, 0.7, 0.2, 1)'
 
 /**
- * The live app window. It tilts up from the page as it scrolls in, then plays a tour of its tabs (a fill line
- * under the active tab shows the timer) until the visitor picks a tab themselves.
+ * The live app window. It tilts up from the page as it scrolls in (a CSS view timeline, with useScrollProgress
+ * as the fallback), then plays a tour of its tabs (a fill line under the active tab shows the timer) until the
+ * visitor picks a tab or pauses the page's motion.
  */
 export function LivePreview() {
   const tiltRef = useScrollProgress<HTMLDivElement>(0.3)
-  const [viewRef, inView] = useInView<HTMLDivElement>({ once: false, threshold: 0.5 })
-  const reduced = usePrefersReducedMotion()
+  const [viewRef, inView] = useInView<HTMLDivElement>({
+    once: false,
+    threshold: 0.5,
+  })
+  const paused = useMotionPaused()
   const [active, setActive] = useState<PreviewTab>('Today')
   const [touched, setTouched] = useState(false)
-  const touring = inView && !touched && !reduced
+  const touring = inView && !touched && !paused
 
   useEffect(() => {
     if (!touring) return
-    const t = window.setTimeout(() => setActive((a) => TABS[(TABS.indexOf(a) + 1) % TABS.length]), DWELL_MS)
+    const t = window.setTimeout(
+      () => setActive((a) => TABS[(TABS.indexOf(a) + 1) % TABS.length]),
+      DWELL_MS,
+    )
     return () => window.clearTimeout(t)
   }, [touring, active])
 
@@ -101,26 +161,23 @@ export function LivePreview() {
   }
 
   const data = PREVIEW_TABS[active]
-  const tilt: CSSProperties = reduced
-    ? {}
-    : {
-        transform: 'rotateX(calc((1 - var(--p, 1)) * 26deg)) scale(calc(0.88 + var(--p, 1) * 0.12))',
-        transformOrigin: 'center top',
-        opacity: 'calc(0.3 + var(--p, 1) * 0.7)',
-      }
 
   return (
     <div ref={tiltRef} style={{ perspective: '1600px' }}>
       <div
         ref={viewRef}
-        style={tilt}
-        className="overflow-hidden rounded-[24px] border border-black/[0.05] bg-white shadow-[0_40px_80px_-30px_rgb(0_0_0/0.3)] will-change-transform"
+        className="l-tilt overflow-hidden rounded-[24px] border border-black/[0.05] bg-white shadow-[0_40px_80px_-30px_rgb(0_0_0/0.3)] will-change-transform"
       >
         <div className="flex items-center justify-between gap-3 border-b border-[#EFEFF1] px-4 py-3 sm:px-5">
           <div className="flex min-w-0 items-center gap-2">
-            <img src="/favicon.svg" alt="" className="size-5 shrink-0 rounded" />
+            <img
+              src="/favicon.svg"
+              alt=""
+              className="size-5 shrink-0 rounded"
+            />
             <span className="truncate text-[13px] font-semibold">
-              <span className="hidden sm:inline">Nivas OS — </span>HSR Layout Building A
+              <span className="hidden sm:inline">Nivas OS — </span>HSR Layout
+              Building A
             </span>
           </div>
           <span
@@ -140,7 +197,9 @@ export function LivePreview() {
               aria-pressed={active === item}
               onClick={() => pick(item)}
               className={`relative shrink-0 overflow-hidden rounded-full px-3 py-1 text-[12px] transition-colors duration-200 ${
-                active === item ? 'bg-[#3B7DF0] font-semibold text-white' : 'bg-[#F1F1F2] font-medium text-[#5F5F66]'
+                active === item
+                  ? 'bg-[#3B7DF0] font-semibold text-white'
+                  : 'bg-[#F1F1F2] font-medium text-[#5F5F66]'
               }`}
             >
               {item}
@@ -184,7 +243,9 @@ export function LivePreview() {
               ))}
             </div>
             <p className="mt-4 px-3 text-[11px] leading-snug text-[#8A8A90]">
-              {touched ? 'Exploring on your own' : 'Playing a quick tour. Tap any tab to explore.'}
+              {touring
+                ? 'Playing a quick tour. Tap any tab to explore.'
+                : 'Tap any tab to explore.'}
             </p>
           </aside>
 
@@ -196,8 +257,12 @@ export function LivePreview() {
                   className="rounded-xl bg-[#F6F6F7] p-2.5 sm:p-3"
                   style={{ animation: `l-swap 360ms ${EASE} ${i * 50}ms both` }}
                 >
-                  <p className="text-[11px] font-medium text-[#8A8A90] sm:text-[12px]">{kpi.label}</p>
-                  <p className={`mt-0.5 text-[18px] font-bold tabular-nums sm:text-[22px] ${kpi.tone ?? ''}`}>
+                  <p className="text-[11px] font-medium text-[#8A8A90] sm:text-[12px]">
+                    {kpi.label}
+                  </p>
+                  <p
+                    className={`mt-0.5 text-[18px] font-bold tabular-nums sm:text-[22px] ${kpi.tone ?? ''}`}
+                  >
                     {kpi.value}
                   </p>
                 </div>
@@ -208,7 +273,9 @@ export function LivePreview() {
               {data.cards.map((card, i) => (
                 <div
                   key={card.title}
-                  style={{ animation: `l-swap 360ms ${EASE} ${150 + i * 60}ms both` }}
+                  style={{
+                    animation: `l-swap 360ms ${EASE} ${150 + i * 60}ms both`,
+                  }}
                   className={
                     card.highlight === 'green'
                       ? 'rounded-xl border border-emerald-200 bg-emerald-50/50 p-3'

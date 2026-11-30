@@ -53,5 +53,9 @@ export function CountUp({
     return () => cancelAnimationFrame(frame)
   }, [start, reduced, to, duration])
 
-  return <span className="tabular-nums">{format(reduced && start ? to : value)}</span>
+  return (
+    <span className="tabular-nums">
+      {format(reduced && start ? to : value)}
+    </span>
+  )
 }
