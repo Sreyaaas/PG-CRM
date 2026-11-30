@@ -235,21 +235,19 @@ function Clouds() {
 /**
  * Blue-sky meadow art (public/landing): the hero has one rounded hill with marigolds, the closing banner a
  * meadow valley. An <img>, not a CSS background, so the browser finds it early: the hero copy is the LCP
- * candidate and gets fetchpriority=high; the banner loads lazily. A multiply tint plus a blurred patch behind the
- * copy deepens the sky so white text keeps its contrast. In the hero, `translate` follows the scroll (.l-sky in index.css) and
- * `transform` follows the pointer, so the two compose.
+ * candidate and gets fetchpriority=high; the banner loads lazily. A multiply tint over the sky only (soft-edged,
+ * so the grass and marigolds keep their colour) plus a blurred patch behind the copy deepens the sky so white
+ * text keeps its contrast. In the hero, `translate` follows the scroll (.l-sky in index.css) and `transform`
+ * follows the pointer. No zoom and no will-change on that layer: both made Chrome draw the art soft.
  */
 function SkyArt({ hero = false }: { hero?: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none absolute -inset-x-4 -bottom-4 top-0 ${hero ? 'l-sky will-change-transform' : ''}`}
+      className={`pointer-events-none absolute -inset-x-4 -bottom-4 top-0 ${hero ? 'l-sky' : ''}`}
       style={
         hero
-          ? {
-              transform:
-                'translate3d(calc(var(--mx, 0) * -8px), 0, 0) scale(1.06)',
-            }
+          ? { transform: 'translate3d(calc(var(--mx, 0) * -8px), 0, 0)' }
           : undefined
       }
     >
@@ -263,7 +261,9 @@ function SkyArt({ hero = false }: { hero?: boolean }) {
         decoding="async"
         className="size-full object-cover object-bottom"
       />
-      <div className="absolute inset-0 bg-[#2F6FE4] opacity-40 mix-blend-multiply" />
+      {/* Fixed height, not a percentage: it must clear the centred copy at every width (the text wraps taller on
+          phones) while stopping above most of the grass. */}
+      <div className="absolute -inset-x-10 -top-10 h-[460px] bg-[#2F6FE4] opacity-40 mix-blend-multiply blur-2xl" />
       {/* Deeper blue just behind the centred copy (one blurred patch of flat colour): with the tint above,
           white text measures at least 5.2:1 for the headline and 4.6:1 for the 90% paragraph on the brightest
           sky pixels. */}
@@ -397,17 +397,16 @@ export function LandingPage() {
     return <Navigate to="/login" replace />
   }
 
-  // Headline: each word settles in from a blur; the app icon springs into its slot mid-sentence.
-  const headline: (string | 'ICON' | 'BR')[] = [
-    'Every',
-    'Bed',
-    'ICON',
-    'and',
-    'Every',
-    'Rupee,',
+  // Headline: the app icon springs in above it, then each word settles in from a blur.
+  const headline: (string | 'BR')[] = [
+    'The',
+    'Calm',
+    'Way',
+    'to',
     'BR',
-    'Accounted',
-    'For',
+    'Run',
+    'Your',
+    'PG',
   ]
   let wordIndex = 0
 
@@ -502,26 +501,23 @@ export function LandingPage() {
             <SkyArt hero />
             <Clouds />
 
-            <div className="l-hero-copy relative mx-auto flex max-w-5xl flex-col items-center px-4 pb-[280px] pt-20 text-center sm:px-6 sm:pb-[380px] sm:pt-24">
+            <div className="l-hero-copy relative mx-auto flex max-w-5xl flex-col items-center px-4 pb-[280px] pt-14 text-center sm:px-6 sm:pb-[380px] sm:pt-16">
+              <span
+                aria-hidden="true"
+                className="mb-6 inline-flex size-14 items-center justify-center rounded-[18px] border border-white/50 bg-white/20 shadow-[0_12px_30px_-10px_rgb(17_17_19/0.45)] backdrop-blur-md sm:size-16 sm:rounded-[20px]"
+                style={enter(0, 900, 'l-pop')}
+              >
+                <img
+                  src="/favicon.svg"
+                  alt=""
+                  className="size-8 rounded-[9px] sm:size-9 sm:rounded-[10px]"
+                />
+              </span>
               <h1 className="text-[40px] font-medium leading-[1.1] tracking-[-0.035em] text-white sm:text-[64px]">
                 {headline.map((token, i) => {
                   if (token === 'BR')
                     return <br key={i} className="hidden sm:block" />
-                  if (token === 'ICON')
-                    return (
-                      <span
-                        key={i}
-                        className="mx-[0.16em] inline-flex size-[0.95em] translate-y-[0.12em] items-center justify-center rounded-[0.24em] border border-white/50 bg-white/20 align-baseline shadow-[0_12px_30px_-10px_rgb(17_17_19/0.45)] backdrop-blur-md"
-                        style={enter(420, 900, 'l-pop')}
-                      >
-                        <img
-                          src="/favicon.svg"
-                          alt=""
-                          className="size-[0.58em] rounded-[0.12em]"
-                        />
-                      </span>
-                    )
-                  const delay = 140 + wordIndex++ * 75
+                  const delay = 260 + wordIndex++ * 75
                   return (
                     <span key={i}>
                       <span
