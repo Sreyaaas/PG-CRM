@@ -19,6 +19,7 @@ import { ApiError, apiClient } from '@/api/client'
 import { useToast } from '@/components/Toast'
 import { Button } from '@/components/ui/button'
 import { OrgDetailsCard } from './OrgDetailsCard'
+import { ConnectSoundboxQr } from '@/features/properties/ConnectSoundboxQr'
 import { MessageTemplatesCard } from './MessageTemplatesCard'
 import { PalettePicker } from './PalettePicker'
 import { Card, CardBody, CardHeader, CardList } from '@/components/ui/card'
@@ -159,6 +160,43 @@ function PasswordInput({
       >
         {show ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
       </button>
+    </div>
+  )
+}
+
+function OwnerUpiQrSection() {
+  const propertiesQuery = usePropertiesQuery()
+  const properties = Array.isArray(propertiesQuery.data) ? propertiesQuery.data : []
+  const [selectedId, setSelectedId] = useState<string>('')
+  const activeId =
+    selectedId && properties.some((p) => p.id === selectedId)
+      ? selectedId
+      : (properties[0]?.id ?? '')
+
+  if (properties.length === 0) return null
+
+  return (
+    <div className="flex flex-col gap-3">
+      {properties.length > 1 && (
+        <div role="group" aria-label="Select property for UPI QR" className="flex flex-wrap gap-2">
+          {properties.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={p.id === activeId}
+              onClick={() => setSelectedId(p.id)}
+              className={
+                p.id === activeId
+                  ? 'rounded-chip bg-ink px-3 py-1 text-[12.5px] font-semibold text-surface'
+                  : 'rounded-chip border border-line bg-surface px-3 py-1 text-[12.5px] font-medium text-muted hover:text-ink'
+              }
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+      )}
+      {activeId && <ConnectSoundboxQr propertyId={activeId} />}
     </div>
   )
 }
@@ -545,6 +583,7 @@ export function SettingsPage() {
 
       {/* Organization (owner only) */}
       {isOwner && <OrgDetailsCard />}
+      {isOwner && <OwnerUpiQrSection />}
       {isOwner && <MessageTemplatesCard />}
       {isOwner && <OwnerOrgCard orgName={membership?.organization_name} />}
 
