@@ -9,6 +9,9 @@ import { createMemoryStore, setOfflineStoreForTest } from '@/offline/store'
 import { retryQueue } from '@/offline/transport'
 import { AppRouter } from '@/routes/AppRouter'
 
+// jsdom has no canvas: the QR picture is drawn as a stand-in image.
+vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,QR') } }))
+
 const ME = {
   id: 'user-ravi',
   phone: '9000000002',
@@ -34,6 +37,7 @@ const LEDGER = {
   full_name: 'Asha Rao',
   outstanding_paise: 1270050,
   whatsapp_url: null,
+  pay_to: { upi_uri: 'upi://pay?pa=sunrise@okaxis&am=12700.50&cu=INR', upi_id: 'sunrise@ybl', payee_name: 'Sunrise PG' },
   late_fees: [{ invoice_id: 'inv-1', invoice_no: 'INV-0001', days_late: 4, fee_paise: 20000 }],
   entries: [
     {
@@ -193,16 +197,21 @@ describe('Log payment sheet', () => {
     expect(posts[0].body).toMatchObject({ method: 'upi', utr_number: '123456789012' })
   })
 
-  test('[FE-31/AC3] the UTR field takes digits only, strips spaces, and blocks submit until 12 digits', async () => {
+  test('[FE-31/AC3] the UTR field takes digits only, strips spaces; optional for UPI, needed for a bank transfer', async () => {
     const posts: Posted[] = []
     mockApi(posts, [])
     renderDues()
 
     const dialog = await openSheet()
+    fireEvent.click(screen.getByRole('button', { name: 'Bank transfer' }))
+    expect(screen.queryByTestId('pay-qr')).not.toBeInTheDocument()
+    expect(submitBtn().disabled).toBe(true) // a bank transfer needs its UTR
     fireEvent.click(screen.getByRole('button', { name: 'UPI' }))
+    // UPI: the tenant scans the building's QR for what they owe; the UTR may be left empty.
+    expect(screen.getByTestId('pay-qr').textContent).toContain('sunrise@ybl')
+    expect(submitBtn().disabled).toBe(false)
     const utr = dialog.querySelector<HTMLInputElement>('#pay-utr')!
     expect(utr.inputMode).toBe('numeric')
-    expect(submitBtn().disabled).toBe(true)
 
     fireEvent.change(utr, { target: { value: '12ab 34-5' } })
     expect(utr.value).toBe('1234 5')

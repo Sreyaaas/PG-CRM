@@ -120,7 +120,9 @@ export function PropertyDetailPage() {
               </>
             )}
           </Row>
-          <Row label="New tenants approved by">{p.checkin_needs_owner ? 'You only' : 'You or a caretaker'}</Row>
+          <Row label="Who approves new tenants">
+            {p.checkin_needs_owner ? 'Only you' : 'Caretaker (normal check-ins), discounts only by you'}
+          </Row>
           <Row label="Exit deduction">
             <Money paise={p.exit_deduction_paise} />
           </Row>

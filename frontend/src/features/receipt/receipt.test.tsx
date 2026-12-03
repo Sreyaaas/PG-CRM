@@ -28,6 +28,7 @@ const INVOICE = {
   amount_paise: 1000000,
   paid_paise: 200000,
   outstanding_paise: 800000,
+  resident_owes_paise: 850000, // this bill plus a late fee
   due_date: '2026-11-05',
   period_start: '2026-11-01',
   period_end: '2026-11-30',
@@ -113,8 +114,10 @@ describe('FE-32 public receipt', () => {
     await waitFor(() => expect(qr.getAttribute('src') ?? '').toMatch(/^data:image\/png/))
     expect(screen.getByText("Scan with another phone's camera / UPI app")).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /pay with upi app/i })).toHaveAttribute('href', UPI_URI)
-    // Amount due = amount - paid
+    // Amount due on this bill = amount - paid; the QR asks for everything they owe, late fee included
     expect(screen.getAllByText(/8,000/).length).toBeGreaterThan(0)
+    expect(screen.getByTestId('pay-total').textContent).toContain('8,500')
+    expect(screen.getByTestId('pay-total-note')).toBeInTheDocument()
 
     // fallback_upi_id wins over upi_vpa
     expect(screen.getByText('fallback@okbank')).toBeInTheDocument()
@@ -125,9 +128,10 @@ describe('FE-32 public receipt', () => {
   })
 
   test('[FE-32/AC2] invoice without upi_uri still offers the UPI ID and no QR', async () => {
-    mockDoc({ ...INVOICE, upi_uri: null, fallback_upi_id: null })
+    mockDoc({ ...INVOICE, upi_uri: null, fallback_upi_id: null, resident_owes_paise: 800000 })
     renderReceipt()
     expect(await screen.findByText('sunrise@okbank')).toBeInTheDocument()
+    expect(screen.queryByTestId('pay-total-note')).not.toBeInTheDocument() // this bill is all they owe
     expect(screen.queryByRole('img', { name: /UPI QR/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /pay with upi app/i })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Copy UPI ID' })).toBeInTheDocument()

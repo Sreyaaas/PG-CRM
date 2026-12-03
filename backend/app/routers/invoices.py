@@ -28,6 +28,7 @@ from app.schemas import (
     LateFeeDue,
     LedgerEntry,
     OneOffInvoiceCreate,
+    PayTo,
     ResidentLedger,
     VoidRequest,
 )
@@ -191,7 +192,8 @@ _DUES = """
          (o.outstanding + app.late_fee_total(r.id))::bigint AS outstanding_paise,
          app.late_fee_total(r.id) AS late_fee_paise, o.oldest_due_date,
          greatest(0, app.today_ist() - o.oldest_due_date) AS days_overdue,
-         pr.name AS property_name, o.oldest_token
+         pr.name AS property_name, o.oldest_token,
+         pr.upi_vpa, pr.upi_payee_name, pr.upi_mcc, pr.fallback_upi_id
     FROM owing o
     JOIN residents r ON r.id = o.resident_id
     JOIN properties pr ON pr.id = r.property_id
@@ -213,11 +215,27 @@ def _reminder_link(row: dict) -> str:
         property_name=row["property_name"],
         due_date=row["oldest_due_date"],
         token=row["oldest_token"],
+        upi_id=_upi_id(row),
+    )
+
+
+def _upi_id(row: dict) -> str | None:
+    return row["fallback_upi_id"] or row["upi_vpa"]
+
+
+def _pay_to(row: dict) -> PayTo:
+    """The building's own UPI QR for everything this resident owes (late fee included): what the caretaker shows on
+    their phone. The note names the bed and the resident so the owner can tell payments apart in the bank app."""
+    note = " ".join(p for p in ("Rent", row["bed_label"], whatsapp.first_name(row["full_name"])) if p)
+    return PayTo(
+        upi_uri=upi.build_upi_uri(row, row["outstanding_paise"], note),
+        upi_id=_upi_id(row),
+        payee_name=row["upi_payee_name"],
     )
 
 
 def _due_row(row: dict) -> DueRow:
-    return DueRow(**row, whatsapp_url=_reminder_link(row))
+    return DueRow(**row, whatsapp_url=_reminder_link(row), pay_to=_pay_to(row))
 
 
 @router.get("/dues", response_model=list[DueRow])
@@ -298,6 +316,7 @@ def _ledger(cur: Cursor[DictRow], resident_id: UUID) -> ResidentLedger | None:
         late_fees=late_fees,
         entries=entries,
         whatsapp_url=_reminder_link(due) if due else None,
+        pay_to=_pay_to(due) if due else None,
     )
 
 

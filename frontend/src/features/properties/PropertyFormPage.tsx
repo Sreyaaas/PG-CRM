@@ -61,6 +61,7 @@ function PropertyForm({ property }: { property?: Property }) {
     defaultValues: property ? propertyToFormValues(property) : DEFAULT_FORM_VALUES,
   })
   const lateMode = useWatch({ control, name: 'late_fee_mode' })
+  const approver = useWatch({ control, name: 'approver' })
 
   const saveMutation = useMutation({
     mutationFn: async (values: PropertyFormValues) => {
@@ -193,20 +194,20 @@ function PropertyForm({ property }: { property?: Property }) {
               <TextInput id="p-late-cap" money reg={register('late_fee_cap')} placeholder="No limit" />
             </Field>
           )}
-          <label htmlFor="p-checkin-owner" className="flex items-start gap-3 text-[14px] text-ink">
-            <input
-              id="p-checkin-owner"
-              type="checkbox"
-              className="mt-0.5 size-5 shrink-0 accent-[var(--brand)]"
-              {...register('checkin_needs_owner')}
-            />
-            <span className="flex flex-col gap-0.5">
-              <span className="font-medium">Only I approve new tenants</span>
-              <span className="text-[13px] text-muted">
-                Caretakers can see new requests but can't check anyone in until you approve
-              </span>
-            </span>
-          </label>
+          <Field
+            id="p-approver"
+            label="Who approves new tenants?"
+            hint={
+              approver === 'owner'
+                ? "Every new tenant comes to you. Caretakers can see requests but can't approve or reject them"
+                : "The caretaker checks in tenants at the bed's rent. A lower rent is a discount, and only you can approve it"
+            }
+          >
+            <Select id="p-approver" {...register('approver')}>
+              <option value="caretaker">Caretaker approves normal check-ins, discounts only by me</option>
+              <option value="owner">Only me</option>
+            </Select>
+          </Field>
         </MoreSection>
 
         <MoreSection

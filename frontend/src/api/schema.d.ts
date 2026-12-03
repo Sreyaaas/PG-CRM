@@ -2572,9 +2572,10 @@ export interface components {
             days_overdue: number;
             /**
              * Whatsapp Url
-             * @description wa.me link with the rent reminder (outstanding, oldest due date, link to that invoice)
+             * @description wa.me link with the rent reminder (outstanding, oldest due date, UPI ID, link to that invoice)
              */
             whatsapp_url: string;
+            pay_to: components["schemas"]["PayTo"];
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -3503,6 +3504,24 @@ export interface components {
             /** Receipt Footer */
             receipt_footer?: string | null;
         };
+        /**
+         * PayTo
+         * @description Where the tenant pays by UPI: the building's own UPI, with the amount filled in.
+         */
+        PayTo: {
+            /**
+             * Upi Uri
+             * @description upi://pay?pa=..&am=<outstanding>&tn=..&cu=INR for the QR the caretaker shows. Null when the building has no UPI QR set up (Settings) or nothing is owed
+             */
+            upi_uri: string | null;
+            /**
+             * Upi Id
+             * @description The UPI ID to show under the QR (backup UPI ID first, else the QR's)
+             */
+            upi_id: string | null;
+            /** Payee Name */
+            payee_name: string | null;
+        };
         /** Payment */
         Payment: {
             /**
@@ -3607,7 +3626,7 @@ export interface components {
             method: "cash" | "upi" | "bank_transfer";
             /**
              * Utr Number
-             * @description 12-digit UPI/bank reference. Required for upi and bank_transfer, not allowed for cash. Spaces are removed
+             * @description 12-digit UPI/bank reference. Required for bank_transfer, optional for upi (the tenant scanned the building's QR; the bank statement fills it in later), not allowed for cash. Spaces are removed
              */
             utr_number?: string | null;
             /** Notes */
@@ -3900,14 +3919,19 @@ export interface components {
             amount_paise: number;
             /**
              * Paid Paise
-             * @description Non-void payments logged against this invoice
+             * @description How much of this bill is paid: the resident's payments cover their oldest bills first
              */
             paid_paise: number;
             /**
              * Outstanding Paise
-             * @description Still due: max(0, amount - paid); 0 once void
+             * @description Still due on this bill: max(0, amount - paid); 0 once void
              */
             outstanding_paise: number;
+            /**
+             * Resident Owes Paise
+             * @description Everything the resident owes today, late fee included: the amount the page's QR asks for
+             */
+            resident_owes_paise: number;
             /**
              * Due Date
              * Format: date
@@ -3938,7 +3962,7 @@ export interface components {
             bank_details: string | null;
             /**
              * Upi Uri
-             * @description Dynamic UPI payload for outstanding_paise (BE-33). Null when the property has no UPI ID or nothing is due: show fallback_upi_id / bank_details
+             * @description Dynamic UPI payload for resident_owes_paise (BE-33). Null when the property has no UPI ID or nothing is owed: show fallback_upi_id / bank_details
              */
             upi_uri: string | null;
         };
@@ -4161,6 +4185,8 @@ export interface components {
              * @description wa.me rent reminder, as on GET /dues; null when nothing is owed
              */
             whatsapp_url: string | null;
+            /** @description UPI QR and ID for what is owed; null when nothing is owed */
+            pay_to: components["schemas"]["PayTo"] | null;
         };
         /**
          * ResidentListRow

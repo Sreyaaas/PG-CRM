@@ -9,7 +9,7 @@ Dates are relative to today (IST), so the tests hold on any day.
 from datetime import date, timedelta
 
 import pytest
-from conftest import BASE_RENT, World, api_client, as_user, raises_sqlstate
+from conftest import BASE_RENT, World, api_client, as_user, raises_sqlstate, rand_utr
 
 from app import billing
 from app.security import create_access_token
@@ -240,9 +240,35 @@ def test_owner_only_check_in_setting(w):
     assert [x["owner_must_approve"] for x in listed] == [True]
     assert client.get(f"/api/v1/onboarding-requests/{req}", headers=w.ct_a_h).json()["owner_must_approve"] is True
     r = client.post(f"/api/v1/onboarding-requests/{req}/approve", json=body, headers=w.ct_a_h)
-    assert r.status_code == 403 and "owner approves every new tenant" in r.json()["error"]["message"]
+    assert r.status_code == 403 and "only the owner approves or rejects" in r.json()["error"]["message"]
     r = client.post(f"/api/v1/onboarding-requests/{req}/approve", json=body, headers=w.owner_h)
     assert r.status_code == 201, r.text
+
+
+def test_only_me_building_the_owner_also_rejects(w):
+    """In an "Only me" building the owner makes the final decision: a caretaker can't reject either."""
+    from test_onboarding_queue import submit  # noqa: PLC0415
+
+    req = submit(w)
+    r = client.patch(f"/api/v1/properties/{w.prop_a}", json={"checkin_needs_owner": True}, headers=w.owner_h)
+    assert r.status_code == 200
+    r = client.post(f"/api/v1/onboarding-requests/{req}/reject", json={"note": "ID unclear"}, headers=w.ct_a_h)
+    assert r.status_code == 403 and "only the owner approves or rejects" in r.json()["error"]["message"]
+    with raises_sqlstate("PC002"), as_user(w.caretaker_a, w.org) as cur:  # straight into the database too
+        cur.execute("UPDATE onboarding_requests SET status = 'rejected', review_note = 'x' WHERE id = %s", (req,))
+    r = client.post(f"/api/v1/onboarding-requests/{req}/reject", json={"note": "ID unclear"}, headers=w.owner_h)
+    assert r.status_code == 200, r.text
+
+
+def test_only_the_owner_can_change_who_approves(w):
+    r = client.patch(f"/api/v1/properties/{w.prop_a}", json={"checkin_needs_owner": True}, headers=w.ct_a_h)
+    assert r.status_code == 403
+    with as_user(w.caretaker_a, w.org) as cur:  # the database ignores it: caretakers can't update a building
+        cur.execute("UPDATE properties SET checkin_needs_owner = true WHERE id = %s", (w.prop_a,))
+        assert cur.rowcount == 0
+    with as_user(w.owner, w.org) as cur:
+        cur.execute("SELECT checkin_needs_owner FROM properties WHERE id = %s", (w.prop_a,))
+        assert cur.fetchone()["checkin_needs_owner"] is False
 
 
 def test_caretaker_still_approves_when_the_setting_is_off(w):
@@ -277,3 +303,96 @@ def test_settlement_counts_a_deposit_paid_inside_a_whole_payment(w):
     assert _pay(w, 16_000_00).status_code == 201  # one payment for everything, naming no invoice
     p = client.get(f"/api/v1/stays/{stay}/settlement-preview", headers=w.owner_h).json()
     assert (p["deposit_held_paise"], p["pending_dues_paise"]) == (10_000_00, 0)
+
+
+# ---- UPI: the caretaker shows the building's QR, nobody types the 12-digit number ---------------------------------
+
+
+def _building_upi(w, vpa="srisai@okaxis", backup="srisai@ybl") -> None:
+    with as_user(w.owner, w.org) as cur:
+        cur.execute(
+            "UPDATE properties SET upi_vpa = %s, upi_payee_name = 'Sri Sai PG', fallback_upi_id = %s WHERE id = %s",
+            (vpa, backup, w.prop_a),
+        )
+
+
+def _upi(w, amount: int, utr: str | None = None, method="upi"):
+    body = {"resident_id": str(w.resident_a), "amount_paise": amount, "method": method, "utr_number": utr}
+    return client.post("/api/v1/payments", json=body, headers=w.ct_a_h)
+
+
+def test_dues_carry_the_buildings_qr_for_everything_owed(w):
+    _late_fee(w, "once", 250_00)
+    _bill(w, "rent", 8_000_00, due=w.today - timedelta(days=3))
+    assert _due(w)["pay_to"] == {"upi_uri": None, "upi_id": None, "payee_name": None}  # no UPI set up yet
+    _building_upi(w)
+    due = _due(w)
+    pay_to = due["pay_to"]
+    assert pay_to["upi_uri"].startswith("upi://pay?pa=srisai@okaxis&pn=Sri%20Sai%20PG&am=8250.00&tn=Rent")
+    assert (pay_to["upi_id"], pay_to["payee_name"]) == ("srisai@ybl", "Sri Sai PG")
+    ledger = client.get(f"/api/v1/residents/{w.resident_a}/ledger", headers=w.owner_h).json()
+    assert ledger["pay_to"] == pay_to
+
+
+def test_caretaker_logs_upi_without_the_number(w):
+    _bill(w, "rent", 8_000_00)
+    assert _upi(w, 8_000_00, method="bank_transfer").status_code == 422  # a bank transfer still needs it
+    r = _upi(w, 8_000_00)
+    assert r.status_code == 201, r.text
+    assert (r.json()["status"], r.json()["utr_number"]) == ("provisional", None)  # waits for the bank statement
+    assert _due(w) is None
+
+
+def test_only_a_missing_upi_number_can_be_filled_in_once(w):
+    _bill(w, "rent", 8_000_00)
+    pid = _upi(w, 8_000_00).json()["id"]
+    with as_user(w.owner, w.org) as cur:
+        cur.execute("UPDATE payments SET utr_number = %s WHERE id = %s", (rand_utr(), pid))
+    with raises_sqlstate("PC001"), as_user(w.owner, w.org) as cur:
+        cur.execute("UPDATE payments SET utr_number = %s WHERE id = %s", (rand_utr(), pid))
+
+
+def test_late_fee_shown_before_midnight_is_still_accepted(w):
+    """The caretaker's screen (or the tenant's QR) was made yesterday; the per-day fee stops at yesterday."""
+    _late_fee(w, "per_day", 100_00)
+    _bill(w, "rent", 8_000_00, due=w.today - timedelta(days=2))
+    assert _pay(w, 8_000_00 + 50_00).status_code == 422  # yesterday's or today's amount only
+    r = _pay(w, 8_000_00 + 100_00)  # yesterday: 1 day late
+    assert r.status_code == 201, r.text
+    with as_user(w.owner, w.org) as cur:
+        cur.execute("SELECT amount_paise, notes FROM invoices WHERE late_fee_for IS NOT NULL")
+        assert [f["amount_paise"] for f in cur.fetchall()] == [100_00]
+    assert _due(w) is None
+
+
+def _token(w, invoice_id) -> str:
+    with as_user(w.owner, w.org) as cur:
+        cur.execute("SELECT public_token FROM invoices WHERE id = %s", (invoice_id,))
+        return cur.fetchone()["public_token"]
+
+
+def test_bill_page_counts_payments_oldest_first_and_asks_for_everything(w):
+    """Payments name no bill, so the bill page counts them against the oldest bills first, and its QR asks for
+    everything the tenant owes, late fee included."""
+    _building_upi(w)
+    _late_fee(w, "once", 250_00)
+    old = _bill(w, "rent", 8_000_00, due=w.today - timedelta(days=30))
+    new = _bill(w, "rent", 8_000_00, due=w.today)
+    page = client.get(f"/api/v1/public/documents/{_token(w, new['id'])}").json()
+    assert (page["paid_paise"], page["outstanding_paise"], page["resident_owes_paise"]) == (0, 8_000_00, 16_250_00)
+    assert "&am=16250.00&" in page["upi_uri"]
+
+    assert _pay(w, 8_000_00, headers=w.owner_h).status_code == 201  # the owner may take part of it
+    old_page = client.get(f"/api/v1/public/documents/{_token(w, old['id'])}").json()
+    assert (old_page["paid_paise"], old_page["outstanding_paise"]) == (8_000_00, 0)
+    page = client.get(f"/api/v1/public/documents/{_token(w, new['id'])}").json()
+    assert (page["paid_paise"], page["resident_owes_paise"]) == (0, 8_250_00)
+
+
+def test_reminder_gives_the_upi_id(w):
+    from urllib.parse import unquote
+
+    _bill(w, "rent", 8_000_00)
+    assert "UPI" not in unquote(_due(w)["whatsapp_url"])
+    _building_upi(w)
+    assert "Pay by UPI to srisai@ybl, or scan the QR here:" in unquote(_due(w)["whatsapp_url"])

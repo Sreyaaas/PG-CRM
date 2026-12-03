@@ -11885,7 +11885,10 @@
           "whatsapp_url": {
             "type": "string",
             "title": "Whatsapp Url",
-            "description": "wa.me link with the rent reminder (outstanding, oldest due date, link to that invoice)"
+            "description": "wa.me link with the rent reminder (outstanding, oldest due date, UPI ID, link to that invoice)"
+          },
+          "pay_to": {
+            "$ref": "#/components/schemas/PayTo"
           }
         },
         "type": "object",
@@ -11898,7 +11901,8 @@
           "late_fee_paise",
           "oldest_due_date",
           "days_overdue",
-          "whatsapp_url"
+          "whatsapp_url",
+          "pay_to"
         ],
         "title": "DueRow"
       },
@@ -14122,6 +14126,53 @@
         "title": "OrganizationUpdate",
         "description": "Owner only. Partial update: only the fields sent change. Send null to clear gstin / receipt_footer."
       },
+      "PayTo": {
+        "properties": {
+          "upi_uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Uri",
+            "description": "upi://pay?pa=..&am=<outstanding>&tn=..&cu=INR for the QR the caretaker shows. Null when the building has no UPI QR set up (Settings) or nothing is owed"
+          },
+          "upi_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upi Id",
+            "description": "The UPI ID to show under the QR (backup UPI ID first, else the QR's)"
+          },
+          "payee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "upi_uri",
+          "upi_id",
+          "payee_name"
+        ],
+        "title": "PayTo",
+        "description": "Where the tenant pays by UPI: the building's own UPI, with the amount filled in."
+      },
       "Payment": {
         "properties": {
           "id": {
@@ -14349,7 +14400,7 @@
               }
             ],
             "title": "Utr Number",
-            "description": "12-digit UPI/bank reference. Required for upi and bank_transfer, not allowed for cash. Spaces are removed"
+            "description": "12-digit UPI/bank reference. Required for bank_transfer, optional for upi (the tenant scanned the building's QR; the bank statement fills it in later), not allowed for cash. Spaces are removed"
           },
           "notes": {
             "anyOf": [
@@ -15074,12 +15125,17 @@
           "paid_paise": {
             "type": "integer",
             "title": "Paid Paise",
-            "description": "Non-void payments logged against this invoice"
+            "description": "How much of this bill is paid: the resident's payments cover their oldest bills first"
           },
           "outstanding_paise": {
             "type": "integer",
             "title": "Outstanding Paise",
-            "description": "Still due: max(0, amount - paid); 0 once void"
+            "description": "Still due on this bill: max(0, amount - paid); 0 once void"
+          },
+          "resident_owes_paise": {
+            "type": "integer",
+            "title": "Resident Owes Paise",
+            "description": "Everything the resident owes today, late fee included: the amount the page's QR asks for"
           },
           "due_date": {
             "type": "string",
@@ -15196,7 +15252,7 @@
               }
             ],
             "title": "Upi Uri",
-            "description": "Dynamic UPI payload for outstanding_paise (BE-33). Null when the property has no UPI ID or nothing is due: show fallback_upi_id / bank_details"
+            "description": "Dynamic UPI payload for resident_owes_paise (BE-33). Null when the property has no UPI ID or nothing is owed: show fallback_upi_id / bank_details"
           }
         },
         "type": "object",
@@ -15207,6 +15263,7 @@
           "amount_paise",
           "paid_paise",
           "outstanding_paise",
+          "resident_owes_paise",
           "due_date",
           "period_start",
           "period_end",
@@ -15857,6 +15914,17 @@
             ],
             "title": "Whatsapp Url",
             "description": "wa.me rent reminder, as on GET /dues; null when nothing is owed"
+          },
+          "pay_to": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayTo"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UPI QR and ID for what is owed; null when nothing is owed"
           }
         },
         "type": "object",
@@ -15866,7 +15934,8 @@
           "outstanding_paise",
           "late_fees",
           "entries",
-          "whatsapp_url"
+          "whatsapp_url",
+          "pay_to"
         ],
         "title": "ResidentLedger"
       },

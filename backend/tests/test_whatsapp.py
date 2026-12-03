@@ -85,7 +85,14 @@ def test_format_inr_indian_grouping():
 @pytest.mark.ac("BE-35", "AC2")
 def test_each_template_produces_the_documented_text():
     url = f"{_base()}/receipt/{TOKEN}"
-    assert set(whatsapp.TEMPLATES) == {"receipt", "reminder", "invoice", "settlement", "deposit_estimate"}
+    assert set(whatsapp.TEMPLATES) == {
+        "receipt",
+        "reminder",
+        "reminder_upi",
+        "invoice",
+        "settlement",
+        "deposit_estimate",
+    }
     assert (
         whatsapp.receipt_text(
             full_name="Anika Rao", amount_paise=10_500_00, method="upi", property_name="Sunrise HSR", token=TOKEN
@@ -101,6 +108,18 @@ def test_each_template_produces_the_documented_text():
             token=TOKEN,
         )
         == f"Hi Rahul, rent of ₹1,05,000 for Sunrise HSR was due on 5 Dec 2026. Pay here: {url}"
+    )
+    assert (
+        whatsapp.reminder_text(
+            full_name="Rahul Kumar Singh",
+            outstanding_paise=8_000_00,
+            property_name="Sunrise HSR",
+            due_date=date(2026, 12, 5),
+            token=TOKEN,
+            upi_id="sunrise@ybl",
+        )
+        == "Hi Rahul, rent of ₹8,000 for Sunrise HSR was due on 5 Dec 2026. "
+        f"Pay by UPI to sunrise@ybl, or scan the QR here: {url}"
     )
     assert (
         whatsapp.invoice_text(

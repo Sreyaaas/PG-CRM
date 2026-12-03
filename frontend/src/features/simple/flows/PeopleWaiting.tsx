@@ -39,7 +39,7 @@ interface Charges {
 /**
  * New people waiting to move in. Tap a person to see their photo, pick an empty bed, and the charges come from the
  * bed and the building (fixed when the building was set up), so nothing is typed: hold to check them in. Where the
- * owner approves every new tenant, a caretaker sees that instead of the button.
+ * owner decides on every new tenant ("Only me" building), a caretaker sees that instead of the button.
  */
 export function PeopleWaiting() {
   const navigate = useNavigate()

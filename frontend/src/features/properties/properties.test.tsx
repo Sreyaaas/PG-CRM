@@ -191,7 +191,7 @@ describe('Property setup', () => {
     })
   })
 
-  test('the owner sets a late fee per day with a maximum, and that only they approve new tenants', async () => {
+  test('the owner sets a late fee per day with a maximum, and "Only me" for new tenants', async () => {
     signIn('owner')
     const existing = makeProperty()
     const calls = mockApi((c) => {
@@ -205,7 +205,7 @@ describe('Property setup', () => {
     fireEvent.change(await screen.findByLabelText(/^late fee$/i), { target: { value: 'per_day' } })
     typeInto(/late fee per day/i, '50')
     typeInto(/most the late fee can add up to/i, '500')
-    fireEvent.click(screen.getByLabelText(/only i approve new tenants/i))
+    fireEvent.change(screen.getByLabelText(/who approves new tenants/i), { target: { value: 'owner' } })
     fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
 
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))

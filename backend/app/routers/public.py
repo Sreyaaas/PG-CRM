@@ -136,6 +136,8 @@ def document(token: str, request: Request, response: Response) -> PublicDocument
     if doc["type"] == "invoice":
         due = 0 if doc["status"] == "void" else max(0, doc["amount_paise"] - doc["paid_paise"])
         doc["outstanding_paise"] = due
-        doc["upi_uri"] = upi.build_upi_uri(doc, due, doc["invoice_no"])
+        # The QR asks for everything the resident owes today (late fee included): one scan clears it all, and it
+        # is the exact amount the desk would collect.
+        doc["upi_uri"] = upi.build_upi_uri(doc, doc["resident_owes_paise"], doc["invoice_no"])
     response.headers.update(_DOCUMENT_HEADERS)
     return _DOCUMENT.validate_python(doc)

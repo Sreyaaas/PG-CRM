@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { QrImage } from '@/components/QrImage'
 import { useDuesQuery, type DueRow } from '@/features/dues/api'
 import { useLogPayment } from '@/features/payments/api'
 import { getErrorMessage } from '@/features/residents/api'
@@ -9,7 +10,6 @@ import { AllClear } from '../parts/AllClear'
 import { BigAmount } from '../parts/BigAmount'
 import { CancelCountdown } from '../parts/CancelCountdown'
 import { HoldToConfirm } from '../parts/HoldToConfirm'
-import { NumberPad } from '../parts/NumberPad'
 import { ResultScreen } from '../parts/ResultScreen'
 import { Pic } from '../pics/Pic'
 import { PRACTICE_DUES } from '../practice/practiceData'
@@ -23,6 +23,11 @@ type Step = 'pick' | 'how' | 'cash' | 'upi' | 'countdown' | 'result'
  * The caretaker collects rent from someone standing in front of them. Every charge was fixed when the tenant was
  * checked in, so nothing is typed: pick the person, see what they owe (late fee included), choose cash or UPI, hold
  * to save. The server refuses any other amount.
+ *
+ * UPI: this phone shows the building's own UPI QR with the amount filled in, and the tenant scans it. Once the money
+ * comes (the Soundbox speaks, or the tenant shows their screen) the caretaker holds "paid". Nobody types the 12-digit
+ * reference: the payment waits as "provisional" until the owner's bank statement matches it by amount and time.
+ * A building without a UPI QR offers cash only, and tells the caretaker the owner must add it.
  */
 export function CollectRent() {
   const navigate = useNavigate()
@@ -40,7 +45,6 @@ export function CollectRent() {
   const [pickedId, setPickedId] = useState<string | null>(params.get('resident'))
   const [step, setStep] = useState<Step>(params.get('resident') ? 'how' : 'pick')
   const [method, setMethod] = useState<'cash' | 'upi'>('cash')
-  const [utr, setUtr] = useState('')
   const [result, setResult] = useState<{ ok: boolean; error?: string | null; whatsappUrl?: string | null }>({
     ok: false,
   })
@@ -48,10 +52,11 @@ export function CollectRent() {
 
   const person = dues.find((d) => d.resident_id === pickedId) ?? null
   const amount = person?.outstanding_paise ?? 0
+  const upiUri = person?.pay_to.upi_uri ?? null
 
   useEffect(() => {
     if (step === 'how' && person) void sayAmount(person.outstanding_paise)
-    if (step === 'upi') void speak('enter-upi-number')
+    if (step === 'upi') void speak('scan-to-pay')
   }, [step, person])
 
   const sendPayment = async () => {
@@ -66,7 +71,7 @@ export function CollectRent() {
         residentId: person.resident_id,
         amountPaise: amount,
         method,
-        utr: method === 'upi' ? utr : null,
+        utr: null,
         invoiceId: null,
         notes: '',
         idempotencyKey: idempotencyKeyRef.current,
@@ -171,37 +176,59 @@ export function CollectRent() {
             <Pic id="cash" size="lg" />
             <span className="text-[15px] font-bold text-ink">{getPhraseText('cash', lang)}</span>
           </button>
-          <button
-            type="button"
-            data-testid="collect-method-upi"
-            onClick={() => {
-              setMethod('upi')
-              setStep('upi')
-            }}
-            className="sm-press flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-4"
-          >
-            <Pic id="upi-qr" size="lg" />
-            <span className="text-[15px] font-bold text-ink">{getPhraseText('upi-qr', lang)}</span>
-          </button>
+          {upiUri ? (
+            <button
+              type="button"
+              data-testid="collect-method-upi"
+              onClick={() => {
+                setMethod('upi')
+                setStep('upi')
+              }}
+              className="sm-press flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-4"
+            >
+              <Pic id="upi-qr" size="lg" />
+              <span className="text-[15px] font-bold text-ink">{getPhraseText('upi-qr', lang)}</span>
+            </button>
+          ) : (
+            <div
+              data-testid="collect-no-upi"
+              className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-card border border-dashed border-line p-3 text-center"
+            >
+              <span className="flex items-center gap-1 opacity-60">
+                <Pic id="upi-qr" size="md" />
+                <Pic id="owner" size="sm" />
+              </span>
+              <span className="text-[13px] font-semibold text-muted">{getPhraseText('owner-add-upi', lang)}</span>
+            </div>
+          )}
         </div>
       </div>
     )
   }
 
-  if (step === 'upi') {
-    // The tenant has paid on their phone: the 12-digit UPI reference from their screen proves it.
+  if (step === 'upi' && upiUri) {
+    // The building's QR, asking for exactly what they owe. The UPI ID is there for a tenant who types it instead.
     return (
-      <div data-testid="collect-qr-step" className="flex flex-1 flex-col items-center justify-between gap-1">
+      <div data-testid="collect-qr-step" className="flex flex-1 flex-col items-center justify-between gap-2">
         <BigAmount paise={amount} tone="ok" interactive={false} />
-        <p className="text-center text-sm font-semibold text-muted">{getPhraseText('enter-upi-number', lang)}</p>
-        <div
-          data-testid="collect-utr-display"
-          className="sm-tabular flex min-h-10 w-full max-w-xs items-center justify-center rounded-control border border-line bg-surface px-3 text-xl font-bold tracking-widest text-ink"
-        >
-          {utr || '____________'}
+        <QrImage
+          text={upiUri}
+          alt={getPhraseText('scan-to-pay', lang)}
+          testId="collect-qr"
+          className="w-full max-w-[min(15rem,34dvh)]"
+        />
+        <div className="flex flex-col items-center gap-0.5 text-center">
+          <span className="text-sm font-semibold text-muted">{getPhraseText('scan-to-pay', lang)}</span>
+          {person.pay_to.upi_id && (
+            <span data-testid="collect-upi-id" className="sm-tabular text-base font-bold text-ink">
+              {person.pay_to.upi_id}
+            </span>
+          )}
+          {person.pay_to.payee_name && (
+            <span className="text-xs text-muted">{person.pay_to.payee_name}</span>
+          )}
         </div>
-        <NumberPad value={utr} onChange={setUtr} maxLength={12} testIdPrefix="utr-pad" />
-        <HoldToConfirm testId="collect-qr-confirm" disabled={utr.length !== 12} onConfirm={() => setStep('countdown')} />
+        <HoldToConfirm testId="collect-qr-confirm" onConfirm={() => setStep('countdown')} />
       </div>
     )
   }

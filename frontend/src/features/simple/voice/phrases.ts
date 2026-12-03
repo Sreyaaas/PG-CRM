@@ -58,7 +58,8 @@ export type PhraseKey =
   | 'pick-room'
   | 'pick-bed'
   | 'say-amount'
-  | 'enter-upi-number'
+  | 'scan-to-pay'
+  | 'owner-add-upi'
   | 'saved'
   | 'cancelled'
   | 'hold-to-save'
@@ -150,12 +151,19 @@ export const PHRASES: Record<PhraseKey, LangMap> = {
   'pick-room': { kn: 'ಯಾವ ರೂಮ್?', hi: 'कौन सा कमरा?', ta: 'எந்த அறை?', te: 'ఏ గది?', en: 'Which room?' },
   'pick-bed': { kn: 'ಯಾವ ಬೆಡ್?', hi: 'कौन सा बेड?', ta: 'எந்த படுக்கை?', te: 'ఏ బెడ్?', en: 'Which bed?' },
   'say-amount': { kn: '{amount}', hi: '{amount}', ta: '{amount}', te: '{amount}', en: '{amount}' },
-  'enter-upi-number': {
-    kn: '12 ಅಂಕಿಗಳ UTR ನಂಬರ್ ಹಾಕಿ',
-    hi: '12 अंकों का UTR नंबर डालें',
-    ta: '12 இலக்க UTR எண் போடுங்கள்',
-    te: '12 అంకెల UTR నంబర్ వేయండి',
-    en: 'Enter 12-digit UTR number',
+  'scan-to-pay': {
+    kn: 'ಈ QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಕಟ್ಟಲಿ',
+    hi: 'यह QR स्कैन करके पैसे भेजें',
+    ta: 'இந்த QR-ஐ ஸ்கேன் செய்து கட்டட்டும்',
+    te: 'ఈ QR స్కాన్ చేసి కట్టనివ్వండి',
+    en: 'Tenant scans this QR and pays',
+  },
+  'owner-add-upi': {
+    kn: 'ಮಾಲೀಕರು ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ UPI QR ಹಾಕಬೇಕು',
+    hi: 'मालिक सेटिंग्स में UPI QR जोड़ें',
+    ta: 'உரிமையாளர் செட்டிங்ஸில் UPI QR சேர்க்க வேண்டும்',
+    te: 'యజమాని సెట్టింగ్స్‌లో UPI QR పెట్టాలి',
+    en: 'Owner: add the UPI QR in Settings',
   },
   saved: { kn: 'ಉಳಿಸಲಾಗಿದೆ', hi: 'सेव हो गया', ta: 'சேமிக்கப்பட்டது', te: 'సేవ్ అయింది', en: 'Saved' },
   cancelled: { kn: 'ರದ್ದಾಗಿದೆ', hi: 'रद्द हो गया', ta: 'ரத்து செய்யப்பட்டது', te: 'రద్దు అయింది', en: 'Cancelled' },

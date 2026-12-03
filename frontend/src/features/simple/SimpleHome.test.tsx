@@ -141,7 +141,7 @@ describe('SM-04 Simple shell & home + SM-11 Help, helper call & practice mode', 
               overdue_count: 1,
               overdue_paise: 850000,
               open_complaints: 0,
-              cash_in_hand_paise: 0,
+              cash_in_hand_paise: 410000,
               moving_out_soon: [],
               setup: [],
             }),
@@ -162,6 +162,8 @@ describe('SM-04 Simple shell & home + SM-11 Help, helper call & practice mode', 
     }
     expect(screen.getByTestId('simple-money-card')).toHaveTextContent('25,500')
     expect(screen.getByTestId('simple-role-badge')).toHaveTextContent('Owner')
+    // The cash caretakers are holding for the owner, under the rent still due
+    expect(screen.getByTestId('simple-owner-cash')).toHaveTextContent('4,100')
   })
 
   test('[SM-11/AC1] Help button plays video if file exists, else reads steps aloud', async () => {

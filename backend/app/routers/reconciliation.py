@@ -5,6 +5,11 @@ PhonePe Business / bank statement; every credit row whose UTR matches a logged p
 it, a different amount flags it, and money that nobody logged is listed as `unmatched`. There is no public API to
 check a UTR, so this is the only real verification.
 
+A UPI payment the caretaker logged without a UTR (the tenant scanned the building's QR; nobody types the 12-digit
+number) is matched by amount and time instead: a credit row whose UTR nobody logged takes the UTR-less UPI payment of
+the same amount logged closest to it, within two days. That payment gets the row's UTR and is verified. A claimed
+payment no credit row backs stays unverified, so the owner still sees it.
+
 Owner only (also enforced by RLS and `app.csv_imports_guard`). The payments trigger allows the owner to change only
 the status / verification columns and records `verified_by` / `verified_at` itself.
 """
@@ -46,6 +51,33 @@ def _payment_for(cur: Cursor[DictRow], utr: str | None) -> dict | None:
     return cur.fetchone()
 
 
+# How far apart the bank's credit time and the desk's "Paid by UPI" may be for a UTR-less payment to match.
+UTRLESS_WINDOW_DAYS = 2
+
+
+def _utrless_payment_for(cur: Cursor[DictRow], row: statements.StatementRow) -> dict | None:
+    """The UTR-less UPI payment this credit row pays for: same amount, logged closest in time, within the window.
+    It takes the row's UTR (the payments trigger lets the owner fill in a missing UPI UTR once), so the unique UTR
+    index stops the same credit row from verifying a second payment."""
+    if row.utr is None:
+        return None
+    cur.execute(
+        """SELECT id FROM payments
+            WHERE method = 'upi' AND utr_number IS NULL AND voided_at IS NULL AND status = 'provisional'
+              AND amount_paise = %(amount)s
+              AND received_at BETWEEN %(at)s - make_interval(days => %(days)s)
+                                  AND %(at)s + make_interval(days => %(days)s)
+            ORDER BY abs(extract(epoch FROM received_at - %(at)s)), id
+            LIMIT 1 FOR UPDATE""",
+        {"amount": row.amount_paise, "at": row.txn_at, "days": UTRLESS_WINDOW_DAYS},
+    )
+    found = cur.fetchone()
+    if found is None:
+        return None
+    cur.execute("UPDATE payments SET utr_number = %s WHERE id = %s", (row.utr, found["id"]))
+    return _payment_for(cur, row.utr)
+
+
 def _match(row: statements.StatementRow, payment: dict | None) -> str:
     if payment is None:
         return "unmatched"
@@ -83,7 +115,7 @@ def upload_statement(
         import_id = cur.fetchone()["id"]
         counts: Counter[str] = Counter()
         for row in rows:
-            payment = _payment_for(cur, row.utr)
+            payment = _payment_for(cur, row.utr) or _utrless_payment_for(cur, row)
             match = _match(row, payment)
             counts[match] += 1
             cur.execute(

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Check, Link2, MessageCircle } from 'lucide-react'
 import { Money } from '@/components/Money'
+import { QrImage } from '@/components/QrImage'
 import { StatusBadge } from '@/components/StatusBadge'
 import { useToast } from '@/components/Toast'
 import { Utr, formatUtr } from '@/components/Utr'
@@ -81,8 +82,12 @@ export function LogPaymentSheet({ residentId, residentName, onClose }: Props) {
   const lines = ledger.data ? unpaidLines(ledger.data) : []
 
   const paise = owed > 0 ? owed : null
+  // UPI: the tenant scans the building's QR below, so the 12-digit UTR is optional (the bank statement fills it in
+  // later). A bank transfer still needs it, since nothing else ties the money to this payment.
   const needsUtr = method !== 'cash'
-  const utrReady = !needsUtr || utr.length === UTR_LENGTH
+  const utrRequired = method === 'bank_transfer'
+  const utrReady = !needsUtr || utr.length === UTR_LENGTH || (!utrRequired && utr.length === 0)
+  const payTo = ledger.data?.pay_to ?? null
   const canSubmit = paise !== null && utrReady && !log.isPending
 
   async function submit(e: React.FormEvent) {
@@ -97,7 +102,7 @@ export function LogPaymentSheet({ residentId, residentName, onClose }: Props) {
       residentId,
       amountPaise: paise,
       method,
-      utr: needsUtr ? utr : null,
+      utr: needsUtr && utr ? utr : null,
       invoiceId: null,
       notes,
     }
@@ -124,7 +129,7 @@ export function LogPaymentSheet({ residentId, residentName, onClose }: Props) {
               resident_id: residentId,
               amount_paise: paise,
               method,
-              utr_number: needsUtr ? utr : null,
+              utr_number: needsUtr && utr ? utr : null,
               invoice_id: null,
               notes: notesTrim ? notesTrim : null,
             },
@@ -274,10 +279,32 @@ export function LogPaymentSheet({ residentId, residentName, onClose }: Props) {
           </div>
         </div>
 
+        {method === 'upi' &&
+          (payTo?.upi_uri ? (
+            <div data-testid="pay-qr" className="flex flex-col items-center gap-2 rounded-card border border-line p-3">
+              <QrImage text={payTo.upi_uri} alt="UPI QR for what they owe" className="w-48" />
+              <p className="text-center text-[13px] text-muted">
+                Ask the tenant to scan this with their UPI app
+                {payTo.upi_id && (
+                  <>
+                    {' · '}
+                    <span className="font-medium text-ink">{payTo.upi_id}</span>
+                  </>
+                )}
+              </p>
+            </div>
+          ) : (
+            owed > 0 && (
+              <Notice tone="warning" data-testid="pay-no-upi">
+                This building has no UPI QR yet. The owner can add it in Settings.
+              </Notice>
+            )
+          ))}
+
         {needsUtr && (
           <Field
             id="pay-utr"
-            label="UTR"
+            label={utrRequired ? 'UTR' : 'UTR (optional)'}
             hint={
               <>
                 <span className="tabular-nums" data-testid="utr-counter">

@@ -30,7 +30,7 @@ A multi-tenant operating system for PG (paying guest) owners in Bengaluru.
 | 2 | Walk-in overcharging | Public QR shows official rates + owner UPI; short-term stays default to UPI |
 | 3 | Fake discounts | Rent can't go below the bed's floor price without an owner-approved discount request |
 | 4 | Backdated move-outs, deleted invoices | Nothing is ever deleted; caretakers can't backdate check-in/move-out; immutable audit log |
-| 5 | Reused / fake UPI screenshots | A UTR can be used once (DB unique index); logged as provisional, verified by owner CSV upload |
+| 5 | Reused / fake UPI screenshots | Tenants pay the building's own QR, shown on the caretaker's phone; every UPI payment is provisional until the owner's statement upload matches it (by UTR, or by amount and time when no UTR was typed). A UTR can be used once (DB unique index) |
 | 6 | Padded "no-bill" expenses | Live camera photo + GPS + note required; auto-flagged yellow for owner review |
 
 ## Bengaluru ground reality
@@ -57,8 +57,10 @@ A multi-tenant operating system for PG (paying guest) owners in Bengaluru.
 | Short stays | Daily rate × nights, charged at check-in |
 | Monthly bills | Made from the date, never by a button or a scheduled job: the first time anyone opens a money screen in a month (dues, home, residents, a ledger), that month's rent bills are made for everyone staying. Each bill exists from the 1st and is due on the due day |
 | Payments are fixed | Rent, deposit and maintenance are fixed at check-in, so nobody types an amount. A caretaker always collects **everything the resident owes**, late fee included; the database refuses any other amount. Only the owner may record a different amount (for example a UPI transfer that was a rupee off) |
-| Late fee | Set by the owner per building: off (default), ₹ per day, or ₹ once, with an optional maximum. Worked out from the date, from the day after the due day, on rent bills only. Billed as its own bill when the resident pays, so it stops growing then. Nobody can type a late fee in, and only the owner can cancel one |
-| Who approves new tenants | Owner setting per building. "Only I approve new tenants": a caretaker can't approve (the database refuses it) but can still reject |
+| Late fee | Set by the owner per building: off (default), ₹ per day, or ₹ once, with an optional maximum. Worked out from the date, from the day after the due day (due on the 5th → late from the 6th), on rent bills only. Billed as its own bill when the resident pays, so it stops growing then. A screen or QR made before midnight still works after it: yesterday's amount is accepted and the fee stops at yesterday. Nobody can type a late fee in, and only the owner can cancel one |
+| Paying by UPI | The owner adds the building's UPI QR once (Settings). The caretaker's phone shows that QR with the exact amount owed plus the UPI ID; the tenant scans and pays; the caretaker holds "paid". Nobody types the 12-digit UTR: the payment stays "waiting for bank check" until the owner's statement upload matches it by amount and time and fills the UTR in. A building with no UPI QR offers cash only. The rent reminder on WhatsApp carries the UPI ID, and its bill page has a QR for everything the tenant owes, late fee included. A tenant who pays alone is recorded by the caretaker the same way |
+| Bill page | Payments cover the oldest bills first, so a bill page shows what of that bill is paid; its QR asks for the tenant's whole balance |
+| Who approves new tenants | Owner setting per building; only the owner can change it. **Caretaker approves normal check-ins, discounts only by me**, the default: the caretaker approves check-ins at the bed's rent and the building's deposit and maintenance. Any lower rent is a discount, and only the owner can approve a discount, in either mode. **Only me**: the owner approves or rejects every new tenant; the database refuses a caretaker either way |
 | Owner and caretaker jobs | The caretaker collects money, logs expenses, checks people in and fixes complaints. The owner watches and decides: rent due (WhatsApp / call), approvals, taking cash from the caretaker. The caretaker can't mark cash as handed over; the owner records it |
 
 Pro-rata formula: `round_to_rupee(monthly_rent × days_stayed ÷ days_in_month)`, integer math.
@@ -86,8 +88,9 @@ Example: ₹10,500, check-in 18 Nov → 13 of 30 days → ₹4,550.
 - Scanning a QR from the phone gallery is capped (~₹2,000) and unsigned web deep links get declined for rent-sized
   amounts, so always show (1) a dynamic QR for **live camera** scanning and (2) the fallback UPI ID / bank details
   with copy buttons.
-- No public API to check a UTR. Verification is two-stage: desk (Soundbox audio + UTR → `provisional`) then owner
-  CSV upload (→ `verified` / `flagged`).
+- No public API to check a UTR. Verification is two-stage: desk (Soundbox audio → `provisional`, UTR optional) then
+  owner CSV upload (→ `verified` / `flagged`). A UPI payment without a UTR is matched to the credit row of the same
+  amount closest in time (within two days), which also fills in its UTR. Bank transfers still need the UTR.
 - From Oct 2026, up to 0.4% MDR (capped ₹300) can apply to large P2M payments; still far cheaper than 2.36%.
 
 ## Not building in the MVP

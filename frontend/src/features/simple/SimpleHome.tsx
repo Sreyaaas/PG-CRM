@@ -213,44 +213,69 @@ export function SimpleHome() {
       data-testid="simple-home"
       className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 pb-1"
     >
-      {/* Owner: rent still to collect. Caretaker: the cash in their hand, which the owner takes. */}
+      {/* Owner: rent still to collect, and the cash caretakers hold for them. Caretaker: the cash in their hand,
+          which the owner takes. */}
       {home && (
-        <button
-          type="button"
-          data-testid="simple-money-card"
-          onClick={() => {
-            void speak(role === 'owner' ? 'money-due' : 'my-cash')
-            navigate(role === 'owner' ? `${base}/s/due` : `${base}/s/mycash`)
-          }}
-          className="sm-press flex shrink-0 items-center justify-between gap-3 rounded-card border-[color-mix(in_oklab,var(--brand)_35%,var(--line))] bg-[color-mix(in_oklab,var(--brand)_7%,var(--surface))] px-4 py-3.5 text-left"
-        >
-          <span className="flex min-w-0 flex-col">
-            <span className="text-[14px] font-semibold text-muted">
-              {getPhraseText(role === 'owner' ? 'money-due' : 'my-cash', lang)}
-            </span>
-            <span className="sm-tabular text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink">
-              {formatINR(
-                role === 'owner' ? home.dues_paise : home.cash_in_hand_paise,
+        <div className="flex shrink-0 flex-col rounded-card border-[color-mix(in_oklab,var(--brand)_35%,var(--line))] bg-[color-mix(in_oklab,var(--brand)_7%,var(--surface))]">
+          <button
+            type="button"
+            data-testid="simple-money-card"
+            onClick={() => {
+              void speak(role === 'owner' ? 'money-due' : 'my-cash')
+              navigate(role === 'owner' ? `${base}/s/due` : `${base}/s/mycash`)
+            }}
+            className="sm-press flex items-center justify-between gap-3 rounded-card px-4 py-3.5 text-left"
+          >
+            <span className="flex min-w-0 flex-col">
+              <span className="text-[14px] font-semibold text-muted">
+                {getPhraseText(
+                  role === 'owner' ? 'money-due' : 'my-cash',
+                  lang,
+                )}
+              </span>
+              <span className="sm-tabular text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink">
+                {formatINR(
+                  role === 'owner' ? home.dues_paise : home.cash_in_hand_paise,
+                )}
+              </span>
+              {role === 'owner' && (
+                <span className="flex items-center gap-1.5 text-[14px] font-semibold text-muted">
+                  <Users className="size-4" aria-hidden="true" />
+                  <span className="sm-tabular">{home.dues_count}</span>
+                </span>
               )}
             </span>
-            {role === 'owner' && (
-              <span className="flex items-center gap-1.5 text-[14px] font-semibold text-muted">
-                <Users className="size-4" aria-hidden="true" />
-                <span className="sm-tabular">{home.dues_count}</span>
+            {/* Who is using the phone: the owner and the caretaker see different jobs. */}
+            <span
+              data-testid="simple-role-badge"
+              className="flex shrink-0 flex-col items-center gap-1"
+            >
+              <Pic id={role === 'owner' ? 'owner' : 'caretaker'} size="md" />
+              <span className="text-[13px] font-semibold text-muted">
+                {getPhraseText(role === 'owner' ? 'owner' : 'caretaker', lang)}
               </span>
-            )}
-          </span>
-          {/* Who is using the phone: the owner and the caretaker see different jobs. */}
-          <span
-            data-testid="simple-role-badge"
-            className="flex shrink-0 flex-col items-center gap-1"
-          >
-            <Pic id={role === 'owner' ? 'owner' : 'caretaker'} size="md" />
-            <span className="text-[13px] font-semibold text-muted">
-              {getPhraseText(role === 'owner' ? 'owner' : 'caretaker', lang)}
             </span>
-          </span>
-        </button>
+          </button>
+          {role === 'owner' && home.cash_in_hand_paise > 0 && (
+            <button
+              type="button"
+              data-testid="simple-owner-cash"
+              onClick={() => {
+                void speak('cash-handover')
+                navigate(`${base}/s/cash`)
+              }}
+              className="sm-press flex items-center gap-2 rounded-b-card border-t border-[color-mix(in_oklab,var(--brand)_20%,var(--line))] px-4 py-2 text-left"
+            >
+              <Pic id="cash-handover" size="sm" />
+              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-muted">
+                {getPhraseText('cash-handover', lang)}
+              </span>
+              <span className="sm-tabular shrink-0 text-lg font-bold text-ink">
+                {formatINR(home.cash_in_hand_paise)}
+              </span>
+            </button>
+          )}
+        </div>
       )}
 
       <WaitingStrip items={waitingItems} onNavigate={(to) => navigate(to)} />

@@ -1048,6 +1048,17 @@ class OneOffInvoiceCreate(BaseModel):
     )
 
 
+class PayTo(BaseModel):
+    """Where the tenant pays by UPI: the building's own UPI, with the amount filled in."""
+
+    upi_uri: str | None = Field(
+        description="upi://pay?pa=..&am=<outstanding>&tn=..&cu=INR for the QR the caretaker shows. Null when the "
+        "building has no UPI QR set up (Settings) or nothing is owed"
+    )
+    upi_id: str | None = Field(description="The UPI ID to show under the QR (backup UPI ID first, else the QR's)")
+    payee_name: str | None
+
+
 class DueRow(BaseModel):
     resident_id: UUID
     full_name: str
@@ -1061,8 +1072,9 @@ class DueRow(BaseModel):
     oldest_due_date: date = Field(description="Due date of the oldest invoice not yet covered by payments")
     days_overdue: int = Field(description="max(0, today (IST) - oldest_due_date). 0 on the due day itself")
     whatsapp_url: str = Field(
-        description="wa.me link with the rent reminder (outstanding, oldest due date, link to that invoice)"
+        description="wa.me link with the rent reminder (outstanding, oldest due date, UPI ID, link to that invoice)"
     )
+    pay_to: PayTo
 
 
 class LedgerEntry(BaseModel):
@@ -1096,6 +1108,7 @@ class ResidentLedger(BaseModel):
     late_fees: list[LateFeeDue] = Field(description="Late fees for today, not billed yet (billed when they pay)")
     entries: list[LedgerEntry] = Field(description="Oldest first")
     whatsapp_url: str | None = Field(description="wa.me rent reminder, as on GET /dues; null when nothing is owed")
+    pay_to: PayTo | None = Field(description="UPI QR and ID for what is owed; null when nothing is owed")
 
 
 PaymentMethod = Literal["cash", "upi", "bank_transfer"]
@@ -1116,8 +1129,8 @@ class PaymentCreate(BaseModel):
     method: PaymentMethod
     utr_number: str | None = Field(
         default=None,
-        description="12-digit UPI/bank reference. Required for upi and bank_transfer, not allowed for cash. "
-        "Spaces are removed",
+        description="12-digit UPI/bank reference. Required for bank_transfer, optional for upi (the tenant scanned the "
+        "building's QR; the bank statement fills it in later), not allowed for cash. Spaces are removed",
     )
     notes: Annotated[str, StringConstraints(max_length=500, strip_whitespace=True)] | None = None
 
@@ -1129,9 +1142,9 @@ class PaymentCreate(BaseModel):
             if self.utr_number is not None:
                 raise ValueError("Cash payments have no UTR")
         else:
-            if self.utr_number is None:
-                raise ValueError("UPI and bank payments need the 12-digit UTR")
-            if not (len(self.utr_number) == 12 and self.utr_number.isdigit()):
+            if self.utr_number is None and self.method == "bank_transfer":
+                raise ValueError("Bank payments need the 12-digit UTR")
+            if self.utr_number is not None and not (len(self.utr_number) == 12 and self.utr_number.isdigit()):
                 raise ValueError("The UTR must be exactly 12 digits")
         return self
 
@@ -1184,8 +1197,13 @@ class PublicInvoice(BaseModel):
     invoice_no: str
     kind: InvoiceKind
     amount_paise: int
-    paid_paise: int = Field(description="Non-void payments logged against this invoice")
-    outstanding_paise: int = Field(description="Still due: max(0, amount - paid); 0 once void")
+    paid_paise: int = Field(
+        description="How much of this bill is paid: the resident's payments cover their oldest bills first"
+    )
+    outstanding_paise: int = Field(description="Still due on this bill: max(0, amount - paid); 0 once void")
+    resident_owes_paise: int = Field(
+        description="Everything the resident owes today, late fee included: the amount the page's QR asks for"
+    )
     due_date: date
     period_start: date | None
     period_end: date | None
@@ -1198,8 +1216,8 @@ class PublicInvoice(BaseModel):
     fallback_upi_id: str | None
     bank_details: str | None
     upi_uri: str | None = Field(
-        description="Dynamic UPI payload for outstanding_paise (BE-33). Null when the property has no UPI ID or "
-        "nothing is due: show fallback_upi_id / bank_details"
+        description="Dynamic UPI payload for resident_owes_paise (BE-33). Null when the property has no UPI ID or "
+        "nothing is owed: show fallback_upi_id / bank_details"
     )
 
 

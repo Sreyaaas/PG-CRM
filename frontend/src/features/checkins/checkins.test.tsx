@@ -322,6 +322,24 @@ describe('FE-21 Caretaker check-in approval flow', () => {
     expect(screen.queryByTestId('nav-badge')).not.toBeInTheDocument()
   })
 
+  test('in an "Only me" building the caretaker can neither approve nor reject: the owner decides', async () => {
+    mockApi({
+      pending: [makeSummary(1, { owner_must_approve: true })],
+      detail: makeDetail('req-1', { owner_must_approve: true }),
+      board: makeBoard(),
+      discounts: [],
+      approvals: [],
+      discountCreates: [],
+    })
+    renderCheckins('/caretaker/check-ins/req-1')
+
+    expect(await screen.findByTestId('owner-decides-notice')).toHaveTextContent(
+      'only the owner approves or rejects new tenants',
+    )
+    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument()
+  })
+
   test('[FE-21/AC3] bed picker offers only vacant active beds grouped by room', async () => {
     mockApi({
       pending: [makeSummary(1)],

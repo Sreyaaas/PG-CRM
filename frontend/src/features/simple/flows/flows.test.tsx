@@ -8,6 +8,9 @@ import { ME_STORAGE_KEY, ORG_STORAGE_KEY, TOKEN_STORAGE_KEY, type Me } from '@/f
 import { AppRouter } from '@/routes/AppRouter'
 import { resetSimpleModeForTest, setSimpleModePref } from '../simpleMode'
 
+// jsdom has no canvas: the QR picture is drawn as a stand-in image.
+vi.mock('qrcode', () => ({ default: { toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,QR') } }))
+
 const OWNER_ME: Me = {
   id: 'user-owner',
   phone: '9000000001',
@@ -169,10 +172,15 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
     expect(screen.getByTestId('due-call')).toHaveAttribute('href', 'tel:9876543210')
   })
 
-  test('[SM-08/AC1,AC2,AC3] Collect rent: pick the person, the fixed amount is shown (nothing typed), cash posts once with Idempotency-Key; QR requires 12 digits', async () => {
+  test('[SM-08/AC1,AC2,AC3] Collect rent: pick the person, the fixed amount is shown (nothing typed), cash posts once with Idempotency-Key; UPI shows the building QR, nothing typed', async () => {
     let postHeaders: Headers = new Headers()
     let postBody: Record<string, unknown> | null = null
     let postCount = 0
+    let payTo: Record<string, unknown> = {
+      upi_uri: 'upi://pay?pa=sunrise@okaxis&am=8700.00&tn=Rent&cu=INR',
+      upi_id: 'sunrise@ybl',
+      payee_name: 'Sunrise PG',
+    }
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -186,6 +194,7 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
               outstanding_paise: 870000,
               late_fee_paise: 20000,
               days_overdue: 4,
+              pay_to: payTo,
             },
           ])
         }
@@ -210,14 +219,31 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
     expect(screen.getByTestId('collect-late-fee')).toHaveTextContent('200')
     expect(screen.queryByTestId('collect-amount-next')).not.toBeInTheDocument()
 
-    // QR needs the 12-digit UPI number
+    // UPI: this phone shows the building's QR for the amount and its UPI ID; the caretaker types nothing
     fireEvent.click(screen.getByTestId('collect-method-upi'))
-    await waitFor(() => expect(screen.getByTestId('collect-qr-confirm')).toBeDisabled())
-    for (let i = 0; i < 11; i++) fireEvent.click(screen.getByTestId('utr-pad-1'))
-    expect(screen.getByTestId('collect-qr-confirm')).toBeDisabled()
-    fireEvent.click(screen.getByTestId('utr-pad-2'))
-    expect(screen.getByTestId('collect-qr-confirm')).not.toBeDisabled()
+    await waitFor(() => expect(screen.getByTestId('collect-qr')).toBeInTheDocument())
+    expect(screen.getByTestId('collect-upi-id')).toHaveTextContent('sunrise@ybl')
+    expect(screen.queryByTestId('utr-pad-1')).not.toBeInTheDocument()
+    vi.useFakeTimers()
+    fireEvent.pointerDown(screen.getByTestId('collect-qr-confirm'))
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(5000)
+    })
+    vi.useRealTimers()
+    await waitFor(() => expect(postCount).toBe(1))
+    expect(postBody).toMatchObject({ resident_id: 'res-1', amount_paise: 870000, method: 'upi', utr_number: null })
     cleanup()
+
+    // A building without a UPI QR: cash only, and the caretaker is told the owner must add it
+    payTo = { upi_uri: null, upi_id: null, payee_name: null }
+    renderRoute(CARETAKER_ME, '/caretaker/s/collect?resident=res-1')
+    await waitFor(() => expect(screen.getByTestId('collect-no-upi')).toBeInTheDocument())
+    expect(screen.queryByTestId('collect-method-upi')).not.toBeInTheDocument()
+    cleanup()
+    postCount = 0
 
     // From "Rent not paid", the Collect button opens straight on that person
     renderRoute(CARETAKER_ME, '/caretaker/s/collect?resident=res-1')

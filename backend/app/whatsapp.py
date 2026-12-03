@@ -15,6 +15,10 @@ from app.money import format_inr
 TEMPLATES = {
     "receipt": "Hi {first_name}, received {amount} ({method}) for {property}. Receipt: {receipt_url}",
     "reminder": "Hi {first_name}, rent of {outstanding} for {property} was due on {due_date}. Pay here: {invoice_url}",
+    "reminder_upi": (
+        "Hi {first_name}, rent of {outstanding} for {property} was due on {due_date}. "
+        "Pay by UPI to {upi_id}, or scan the QR here: {invoice_url}"
+    ),
     "invoice": "Hi {first_name}, your rent invoice {invoice_no} of {amount} is due on {due_date}: {invoice_url}",
     "settlement": "Hi {first_name}, your deposit settlement for {property}: {settlement_url}",
     "deposit_estimate": (
@@ -62,13 +66,24 @@ def receipt_text(*, full_name: str, amount_paise: int, method: str, property_nam
     )
 
 
-def reminder_text(*, full_name: str, outstanding_paise: int, property_name: str, due_date: date, token: str) -> str:
-    return TEMPLATES["reminder"].format(
+def reminder_text(
+    *,
+    full_name: str,
+    outstanding_paise: int,
+    property_name: str,
+    due_date: date,
+    token: str,
+    upi_id: str | None = None,
+) -> str:
+    """The rent reminder. With the building's UPI ID the tenant can pay straight away; the link opens the bill page
+    with a QR for everything they owe."""
+    return TEMPLATES["reminder_upi" if upi_id else "reminder"].format(
         first_name=first_name(full_name),
         outstanding=format_inr(outstanding_paise),
         property=property_name,
         due_date=format_date(due_date),
         invoice_url=document_url(token),
+        upi_id=upi_id,
     )
 
 

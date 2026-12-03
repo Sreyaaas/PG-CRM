@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import QRCode from 'qrcode'
 import { Check, Copy, Printer, Share2, Smartphone } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { ApiError } from '@/api/client'
 import { DateText } from '@/components/DateText'
 import { Money } from '@/components/Money'
+import { useQrPng } from '@/lib/useQrPng'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Utr } from '@/components/Utr'
 import { Badge } from '@/components/ui/badge'
@@ -271,9 +271,12 @@ function isUpiUri(uri: string | null): uri is string {
 function InvoiceView({ doc }: { doc: Invoice }) {
   const isVoid = doc.status === 'void'
   const due = doc.outstanding_paise
+  // Payments cover the oldest bills first, so the QR asks for everything the tenant owes today (late fee and
+  // other bills included): one payment clears it all.
+  const owes = doc.resident_owes_paise
   const upiId = doc.fallback_upi_id || doc.upi_vpa
   const uri = isUpiUri(doc.upi_uri) ? doc.upi_uri : null
-  const showPay = !isVoid && due > 0 && Boolean(upiId || doc.bank_details || uri)
+  const showPay = !isVoid && owes > 0 && Boolean(upiId || doc.bank_details || uri)
 
   return (
     <Sheet
@@ -291,7 +294,14 @@ function InvoiceView({ doc }: { doc: Invoice }) {
       }
       footer={
         showPay ? (
-          <PayCard uri={uri} upiId={upiId} bankDetails={doc.bank_details} payee={doc.upi_payee_name} />
+          <PayCard
+            uri={uri}
+            upiId={upiId}
+            bankDetails={doc.bank_details}
+            payee={doc.upi_payee_name}
+            owesPaise={owes}
+            moreThanThisBill={owes !== due}
+          />
         ) : null
       }
     >
@@ -326,16 +336,29 @@ function PayCard({
   upiId,
   bankDetails,
   payee,
+  owesPaise,
+  moreThanThisBill,
 }: {
   uri: string | null
   upiId: string | null
   bankDetails: string | null
   payee: string | null
+  owesPaise: number
+  moreThanThisBill: boolean
 }) {
   return (
     <Card className="print:break-inside-avoid print:rounded-none print:border-black print:shadow-none">
       <CardBody className="flex flex-col gap-4">
-        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-ink">Pay this invoice</h2>
+        <div className="flex flex-col gap-1">
+          <h2 data-testid="pay-total" className="text-[15px] font-semibold tracking-[-0.01em] text-ink">
+            Pay <Money paise={owesPaise} />
+          </h2>
+          {moreThanThisBill && (
+            <p data-testid="pay-total-note" className="text-[13px] text-muted">
+              Everything you owe today, late fee and other bills included
+            </p>
+          )}
+        </div>
         {uri && <UpiQr uri={uri} />}
         {uri && (
           <Button asChild variant="brand" size="lg" block className="print:hidden">
@@ -362,22 +385,7 @@ function PayCard({
 }
 
 function UpiQr({ uri }: { uri: string }) {
-  const [png, setPng] = useState<string | null>(null)
-  const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    QRCode.toDataURL(uri, { errorCorrectionLevel: 'M', margin: 2, width: 512 })
-      .then((url) => {
-        if (!cancelled) setPng(url)
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [uri])
+  const { png, failed } = useQrPng(uri)
 
   return (
     <div className="flex flex-col items-center gap-2">

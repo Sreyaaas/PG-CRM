@@ -42,7 +42,8 @@ export const propertySchema = z.object({
   late_fee_mode: z.enum(['off', 'per_day', 'once']),
   late_fee: rupees('Late fee'),
   late_fee_cap: rupees('Maximum late fee'),
-  checkin_needs_owner: z.boolean(),
+  /** Who approves new tenants: the caretaker (discounts still need the owner) or only the owner. */
+  approver: z.enum(['caretaker', 'owner']),
 })
 
 export type PropertyFormValues = z.infer<typeof propertySchema>
@@ -63,7 +64,7 @@ export const DEFAULT_FORM_VALUES: PropertyFormValues = {
   late_fee_mode: 'off',
   late_fee: '',
   late_fee_cap: '',
-  checkin_needs_owner: false,
+  approver: 'caretaker',
 }
 
 /** Integer paise to an editable rupee string, using integer math only. */
@@ -92,7 +93,7 @@ export function propertyToFormValues(p: Property): PropertyFormValues {
     late_fee_mode: p.late_fee_mode,
     late_fee: p.late_fee_paise ? paiseToRupeeInput(p.late_fee_paise) : '',
     late_fee_cap: p.late_fee_cap_paise == null ? '' : paiseToRupeeInput(p.late_fee_cap_paise),
-    checkin_needs_owner: p.checkin_needs_owner,
+    approver: p.checkin_needs_owner ? 'owner' : 'caretaker',
   }
 }
 
@@ -119,6 +120,6 @@ export function formValuesToBody(v: PropertyFormValues): PropertyCreate {
     late_fee_mode: v.late_fee_mode,
     late_fee_paise: v.late_fee_mode === 'off' ? 0 : paiseOrZero(v.late_fee),
     late_fee_cap_paise: v.late_fee_mode === 'per_day' && paiseOrZero(v.late_fee_cap) > 0 ? paiseOrZero(v.late_fee_cap) : null,
-    checkin_needs_owner: v.checkin_needs_owner,
+    checkin_needs_owner: v.approver === 'owner',
   }
 }

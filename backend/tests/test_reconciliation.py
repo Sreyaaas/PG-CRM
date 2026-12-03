@@ -343,3 +343,39 @@ def test_semicolon_delimited_file():
 
 def test_rows_of_unknown_import_is_404(w):
     assert client.get(f"{URL}/imports/00000000-0000-0000-0000-000000000000/rows", headers=w.owner_h).status_code == 404
+
+
+# ---- UPI logged without its number ---------------------------------------------------------------------------------
+
+
+def _generic_row(utr: str, amount: str, day) -> bytes:
+    return (
+        f"Txn Date,Description,Withdrawal Amount,Deposit Amount\n{day:%d/%m/%Y},UPI/{utr}/ANIKA RAO/rent,,{amount}\n"
+    ).encode()
+
+
+def test_statement_fills_in_a_upi_payment_logged_without_its_number(w):
+    """The caretaker showed the building's QR and held "Paid by UPI" without typing anything: the credit row of the
+    same amount, close in time, verifies it and gives it the UTR."""
+    body = {"resident_id": str(w.resident_a), "amount_paise": 9_250_00, "method": "upi"}
+    r = client.post("/api/v1/payments", json=body, headers=w.ct_a_h)
+    assert r.status_code == 201 and r.json()["utr_number"] is None, r.text
+    pid = r.json()["id"]
+    with as_user(w.owner, w.org) as cur:
+        cur.execute("SELECT app.today_ist() AS d")
+        today = cur.fetchone()["d"]
+
+    other = rand_utr()
+    result = _upload(w, _generic_row(other, "9000.00", today), "other").json()  # a different amount: not it
+    assert (result["matched_count"], result["unmatched_count"]) == (0, 1)
+    assert _payment(w, pid)["status"] == "provisional"
+
+    utr = rand_utr()
+    result = _upload(w, _generic_row(utr, "9250.00", today), "other").json()
+    assert result["matched_count"] == 1
+    assert _payment(w, pid)["status"] == "verified"
+    with as_user(w.owner, w.org) as cur:
+        cur.execute("SELECT utr_number FROM payments WHERE id = %s", (pid,))
+        assert cur.fetchone()["utr_number"] == utr
+    again = _upload(w, _generic_row(utr, "9250.00", today), "other").json()
+    assert again["matched_count"] == 0  # the same credit can't verify a second payment

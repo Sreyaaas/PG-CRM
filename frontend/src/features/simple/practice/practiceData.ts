@@ -76,6 +76,8 @@ export const PRACTICE_BEDS: PracticeBedItem[] = [
 
 const dayISO = (offset: number) => new Date(Date.now() + offset * 86400_000).toISOString().slice(0, 10)
 
+const PRACTICE_QR = 'Practice only. This is not a real payment.'
+
 export const PRACTICE_DUES: DueRow[] = [
   {
     resident_id: 'p-res-1',
@@ -87,6 +89,8 @@ export const PRACTICE_DUES: DueRow[] = [
     oldest_due_date: dayISO(-4),
     days_overdue: 4,
     whatsapp_url: 'https://wa.me/919000000001',
+    // Practice: the QR holds plain text, never a real UPI address, so scanning it can't send money anywhere.
+    pay_to: { upi_uri: PRACTICE_QR, upi_id: null, payee_name: 'Practice PG' },
   },
   {
     resident_id: 'p-res-2',
@@ -98,6 +102,7 @@ export const PRACTICE_DUES: DueRow[] = [
     oldest_due_date: dayISO(0),
     days_overdue: 0,
     whatsapp_url: 'https://wa.me/919000000002',
+    pay_to: { upi_uri: PRACTICE_QR, upi_id: null, payee_name: 'Practice PG' },
   },
 ]
 

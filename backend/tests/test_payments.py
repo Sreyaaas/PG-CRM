@@ -114,9 +114,8 @@ def test_duplicate_utr_is_409(w):
     "body",
     [
         {"method": "cash", "utr_number": "123456789012"},
-        {"method": "upi"},
-        {"method": "upi", "utr_number": "   "},
         {"method": "bank_transfer"},
+        {"method": "bank_transfer", "utr_number": "   "},
         {"method": "upi", "utr_number": "12345678901"},  # 11 digits
         {"method": "upi", "utr_number": "1234567890123"},  # 13 digits
         {"method": "upi", "utr_number": "12345678901A"},

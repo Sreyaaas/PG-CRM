@@ -55,7 +55,7 @@ export function CheckInDetailPage() {
 
   const detail = query.data
   const { membership } = useAuth()
-  // The owner may approve every new tenant themself (building setting); the database refuses a caretaker anyway.
+  // "Only me" buildings: the owner approves and rejects every new tenant; the database refuses a caretaker anyway.
   const ownerOnly = Boolean(detail?.owner_must_approve) && membership?.role !== 'owner'
 
   async function handleConfirmReject() {
@@ -216,29 +216,32 @@ export function CheckInDetailPage() {
               ) : (
                 <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
                   {ownerOnly ? (
-                    <Notice tone="warning" className="w-full sm:flex-1">
-                      In this building the owner approves every new tenant. They'll see this request.
+                    // "Only me" building: the owner makes the final decision, approve or reject.
+                    <Notice tone="warning" className="w-full" data-testid="owner-decides-notice">
+                      In this building only the owner approves or rejects new tenants. They'll see this request.
                     </Notice>
                   ) : (
-                    <Button
-                      type="button"
-                      variant="brand"
-                      size="lg"
-                      className="w-full sm:flex-1"
-                      onClick={() => setApproveOpen(true)}
-                    >
-                      Approve
-                    </Button>
+                    <>
+                      <Button
+                        type="button"
+                        variant="brand"
+                        size="lg"
+                        className="w-full sm:flex-1"
+                        onClick={() => setApproveOpen(true)}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="lg"
+                        className="w-full sm:w-auto"
+                        onClick={() => setRejectOpen(true)}
+                      >
+                        Reject
+                      </Button>
+                    </>
                   )}
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="lg"
-                    className="w-full sm:w-auto"
-                    onClick={() => setRejectOpen(true)}
-                  >
-                    Reject
-                  </Button>
                 </div>
               )}
             </div>
