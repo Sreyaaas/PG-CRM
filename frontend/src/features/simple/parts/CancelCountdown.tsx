@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pic } from '../pics/Pic'
 import { speak } from '../voice/speak'
+import { ActionLabel } from './ActionLabel'
+import { ACTION_BTN } from './actionButton'
+import { cn } from '@/lib/utils'
 
 export interface CancelCountdownProps {
   seconds?: number
@@ -17,27 +19,21 @@ export function CancelCountdown({ seconds = 5, onSend, onCancel }: CancelCountdo
     onSendRef.current = onSend
   }, [onSend])
 
+  // Tick once a second. Saving happens in the effect below, not inside the state update, so React never sees a
+  // parent update in the middle of rendering this component.
   useEffect(() => {
     sentRef.current = false
-
     const interval = window.setInterval(() => {
-      setRemaining((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(interval)
-          if (!sentRef.current) {
-            sentRef.current = true
-            onSendRef.current()
-          }
-          return 0
-        }
-        return prev - 1
-      })
+      setRemaining((prev) => Math.max(0, prev - 1))
     }, 1000)
-
-    return () => {
-      window.clearInterval(interval)
-    }
+    return () => window.clearInterval(interval)
   }, [seconds])
+
+  useEffect(() => {
+    if (remaining > 0 || sentRef.current) return
+    sentRef.current = true
+    onSendRef.current()
+  }, [remaining])
 
   const handleCancel = () => {
     if (sentRef.current) return
@@ -48,20 +44,36 @@ export function CancelCountdown({ seconds = 5, onSend, onCancel }: CancelCountdo
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-6 p-6">
-      <div
-        data-testid="cancel-countdown-value"
-        className="sm-tabular flex size-32 items-center justify-center rounded-full border-4 border-red-600 bg-red-50 text-6xl font-black text-red-700"
-      >
-        {remaining}
+      {/* The ring drains as the seconds run out. */}
+      <div className="relative flex size-24 items-center justify-center">
+        <svg viewBox="0 0 120 120" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
+          <circle cx="60" cy="60" r="54" fill="none" stroke="var(--line)" strokeWidth="6" />
+          <circle
+            cx="60"
+            cy="60"
+            r="54"
+            fill="none"
+            stroke="var(--sm-cancel)"
+            strokeWidth="6"
+            strokeLinecap="round"
+            pathLength={1}
+            strokeDasharray="1"
+            strokeDashoffset={1 - remaining / seconds}
+            className="transition-[stroke-dashoffset] duration-1000 ease-linear"
+          />
+        </svg>
+        <span data-testid="cancel-countdown-value" className="sm-tabular text-4xl font-bold text-ink">
+          {remaining}
+        </span>
       </div>
       <button
         type="button"
         data-testid="cancel-countdown-stop"
         aria-label="Stop and cancel"
         onClick={handleCancel}
-        className="flex min-h-24 w-full max-w-xs items-center justify-center gap-3 rounded-3xl border-4 border-red-600 bg-red-600 p-4 text-white shadow-lg active:scale-95"
+        className={cn(ACTION_BTN, 'w-full max-w-xs bg-surface')}
       >
-        <Pic id="cancel" size="lg" />
+        <ActionLabel pic="cancel" phrase="stop" tone="own" />
       </button>
     </div>
   )

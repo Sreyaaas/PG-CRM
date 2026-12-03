@@ -100,6 +100,12 @@ def test_preview_deposit_minus_exit_deduction_minus_dues(w):
             "exit_deduction_paise": 2_000_00,
             "pending_dues_paise": 6_000_00,
             "suggested_net_refund_paise": 2_000_00,
+            # Moved out: nothing still to come, no estimate message (test_deposit_estimate covers notice time).
+            "rent_to_come_paise": 0,
+            "damage_paise": 0,
+            "estimated_refund_paise": 2_000_00,
+            "refund_if_rent_paid_paise": 8_000_00,
+            "estimate_whatsapp_url": None,
         }
     assert _preview(w, stay, w.ct_b_h).status_code == 404  # other building (RLS)
 

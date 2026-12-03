@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Pic } from '../pics/Pic'
 import { speak } from '../voice/speak'
+import { ActionLabel } from './ActionLabel'
+import { PAGER_BTN } from './actionButton'
 
 export interface BuildingOption {
   id: string
@@ -34,17 +36,17 @@ export function BuildingPicker({
 
   return (
     <div className="flex flex-1 flex-col justify-between gap-4">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="my-auto grid grid-cols-2 gap-3">
         {slice.map((b, i) => (
           <button
             key={b.id}
             type="button"
             data-testid={`pick-building-${b.id}`}
             onClick={() => onSelect(b)}
-            className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-line bg-surface p-3 shadow-sm active:scale-95"
+            className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-3 sm-press"
           >
             <Pic id="building" size="lg" />
-            <span className="sm-tabular text-xl font-extrabold text-ink">
+            <span className="sm-tabular text-lg font-semibold text-ink">
               {start + i + 1} · {b.name}
             </span>
           </button>
@@ -57,9 +59,9 @@ export function BuildingPicker({
               type="button"
               data-testid="picker-prev"
               onClick={() => setPage((p) => Math.max(0, p - 1))}
-              className="flex min-h-16 min-w-16 items-center justify-center rounded-2xl border-2 border-line bg-surface px-5"
+              className={PAGER_BTN}
             >
-              <Pic id="back" size="md" />
+              <ActionLabel pic="back" phrase="back" />
             </button>
           ) : (
             <div />
@@ -68,9 +70,9 @@ export function BuildingPicker({
             type="button"
             data-testid="picker-more"
             onClick={() => setPage((p) => (p + 1) % totalPages)}
-            className="flex min-h-16 min-w-16 items-center justify-center rounded-2xl border-2 border-line bg-surface px-5"
+            className={PAGER_BTN}
           >
-            <Pic id="more" size="md" />
+            <ActionLabel pic="more" phrase="more" />
           </button>
         </div>
       )}

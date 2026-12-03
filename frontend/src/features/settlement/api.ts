@@ -42,3 +42,35 @@ export function useSettleMutation(stayId: string | undefined) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: settlementPreviewKey(orgId, stayId) }),
   })
 }
+
+export interface DamageEstimate {
+  paise: number
+  note: string
+}
+
+/**
+ * Deposit return estimate for a stay on notice: the same preview with the rent still to come, an optional
+ * damage amount and a ready WhatsApp message. Nothing is saved; the real settlement happens after move-out.
+ */
+export function useDepositEstimateQuery(stayId: string | undefined, damage: DamageEstimate) {
+  const orgId = useOrgId()
+  const note = damage.note.trim()
+  return useQuery({
+    queryKey: [...settlementPreviewKey(orgId, stayId), 'estimate', damage.paise, note] as const,
+    enabled: Boolean(orgId && stayId),
+    retry: false,
+    placeholderData: (previous) => previous,
+    queryFn: async () => {
+      const { data } = await apiClient.GET('/api/v1/stays/{stay_id}/settlement-preview', {
+        params: {
+          path: { stay_id: stayId! },
+          header: { 'x-org-id': orgId },
+          query: { damage_paise: damage.paise, damage_note: note || null },
+        },
+      })
+      // A bad answer fails only this card, never the resident page around it.
+      if (!data || !Number.isInteger(data.estimated_refund_paise)) throw new Error('Deposit estimate not found')
+      return data
+    },
+  })
+}

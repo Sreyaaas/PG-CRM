@@ -24,11 +24,19 @@ const loginSchema = z.object({
 
 type LoginFormValues = z.infer<typeof loginSchema>
 
+/** After the password: the authenticator code, or a recovery code when the phone is lost. */
+type LockStep = null | 'code' | 'recovery'
+
+const CODE_RE = /^[0-9]{6}$/
+
 export function LoginPage() {
   const { session, membership, loginWithToken } = useAuth()
   const navigate = useNavigate()
   const { showToast } = useToast()
   const [formError, setFormError] = useState<string | null>(null)
+  const [lockStep, setLockStep] = useState<LockStep>(null)
+  const [lockCode, setLockCode] = useState('')
+  const [lockError, setLockError] = useState<string | null>(null)
   const { data: healthData } = useHealthQuery()
 
   const {
@@ -42,8 +50,13 @@ export function LoginPage() {
 
   const loginMutation = useMutation({
     mutationFn: async (values: LoginFormValues) => {
+      const code = lockCode.replace(/\s+/g, '')
       const { data } = await apiClient.POST('/api/v1/auth/login', {
-        body: values,
+        body: {
+          ...values,
+          totp_code: lockStep === 'code' ? code : null,
+          recovery_code: lockStep === 'recovery' ? lockCode.trim() : null,
+        },
       })
       if (!data) {
         throw new Error('Empty login response')
@@ -52,6 +65,9 @@ export function LoginPage() {
     },
     onSuccess: (data) => {
       setFormError(null)
+      if (lockStep === 'recovery') {
+        showToast('Signed in. The authenticator lock is now off: set it up again in Settings.', 'success')
+      }
       const next = loginWithToken(data)
       const selected = getSelectedMembership(next)
       if (!selected && next.me.memberships.length > 1) {
@@ -67,6 +83,17 @@ export function LoginPage() {
       }
     },
     onError: (err) => {
+      if (err instanceof ApiError && err.code === 'totp_required') {
+        setFormError(null)
+        setLockError(null)
+        setLockStep((step) => step ?? 'code')
+        return
+      }
+      if (err instanceof ApiError && err.code === 'totp_invalid') {
+        setLockError(err.message)
+        setLockCode('')
+        return
+      }
       const msg = err instanceof ApiError ? err.message : 'Unable to sign in. Please try again.'
       setFormError(msg)
       showToast(msg, 'error')
@@ -104,7 +131,107 @@ export function LoginPage() {
         </Notice>
       )}
 
-      <form onSubmit={handleSubmit((values) => loginMutation.mutate(values))} className="flex flex-col gap-4" noValidate>
+      {lockStep && (
+        <form
+          aria-label="Authenticator code"
+          noValidate
+          className="flex flex-col gap-4"
+          onSubmit={handleSubmit((values) => {
+            const code = lockCode.replace(/\s+/g, '')
+            if (lockStep === 'code' && !CODE_RE.test(code)) {
+              setLockError('Enter the 6-digit code from your authenticator app.')
+              return
+            }
+            if (lockStep === 'recovery' && lockCode.replace(/[^0-9a-z]/gi, '').length !== 10) {
+              setLockError('Enter one of your recovery codes, like ABCDE-FGHJK.')
+              return
+            }
+            setLockError(null)
+            loginMutation.mutate(values)
+          })}
+        >
+          <Notice tone="info">
+            {lockStep === 'code'
+              ? 'This account is locked with an authenticator app. Open the app and type the 6-digit code for NivasOS.'
+              : 'Lost your phone? Type one of the recovery codes you wrote down. It signs you in once and turns the lock off.'}
+          </Notice>
+          {lockStep === 'code' ? (
+            <Field id="login-totp" label="6-digit code" error={lockError ?? undefined}>
+              <Input
+                id="login-totp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                enterKeyHint="go"
+                maxLength={7}
+                autoFocus
+                placeholder="123456"
+                aria-invalid={lockError ? true : undefined}
+                className="text-center text-[22px] tracking-[0.3em] tabular-nums"
+                value={lockCode}
+                onChange={(e) => setLockCode(e.target.value)}
+              />
+            </Field>
+          ) : (
+            <Field id="login-recovery" label="Recovery code" error={lockError ?? undefined}>
+              <Input
+                id="login-recovery"
+                type="text"
+                autoComplete="off"
+                autoCapitalize="characters"
+                enterKeyHint="go"
+                maxLength={20}
+                autoFocus
+                placeholder="ABCDE-FGHJK"
+                aria-invalid={lockError ? true : undefined}
+                className="uppercase tracking-wider"
+                value={lockCode}
+                onChange={(e) => setLockCode(e.target.value)}
+              />
+            </Field>
+          )}
+          <Button
+            type="submit"
+            size="lg"
+            block
+            disabled={loginMutation.isPending}
+            className="rounded-full bg-[#0A0A0A] text-white hover:bg-[#27272A]"
+          >
+            {loginMutation.isPending ? 'Checking…' : 'Unlock and sign in'}
+          </Button>
+          <div className="flex flex-wrap justify-between gap-2 text-[13.5px]">
+            <button
+              type="button"
+              className="min-h-11 font-semibold text-ink underline underline-offset-4"
+              onClick={() => {
+                setLockStep(lockStep === 'code' ? 'recovery' : 'code')
+                setLockCode('')
+                setLockError(null)
+              }}
+            >
+              {lockStep === 'code' ? 'Lost your phone? Use a recovery code' : 'Use the app code instead'}
+            </button>
+            <button
+              type="button"
+              className="min-h-11 text-muted underline underline-offset-4"
+              onClick={() => {
+                setLockStep(null)
+                setLockCode('')
+                setLockError(null)
+              }}
+            >
+              Back
+            </button>
+          </div>
+        </form>
+      )}
+
+      <form
+        hidden={lockStep !== null}
+        onSubmit={handleSubmit((values) => loginMutation.mutate(values))}
+        className={lockStep ? 'hidden' : 'flex flex-col gap-4'}
+        noValidate
+      >
         <Field id="login-phone" label="Mobile number" error={errors.phone?.message}>
           <Input
             id="login-phone"

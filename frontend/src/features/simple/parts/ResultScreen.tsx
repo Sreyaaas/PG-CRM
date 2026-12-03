@@ -1,6 +1,10 @@
 import { useEffect } from 'react'
 import { Pic } from '../pics/Pic'
+import { SavedMark } from './SavedMark'
 import { speak, speakText } from '../voice/speak'
+import { ActionLabel } from './ActionLabel'
+import { ACTION_BTN } from './actionButton'
+import { cn } from '@/lib/utils'
 
 export interface ResultScreenProps {
   ok: boolean
@@ -27,12 +31,14 @@ export function ResultScreen({ ok, errorMessage, whatsappUrl, onHome }: ResultSc
 
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-6 p-4 text-center">
-      <div className={ok ? 'animate-bounce' : ''}>
-        <Pic id={ok ? 'ok' : 'cancel'} size="xl" />
-      </div>
+      {ok ? (
+        <SavedMark />
+      ) : (
+        <Pic id="cancel" size="lg" className="sm-arrive !rounded-full" />
+      )}
 
       {!ok && errorMessage && (
-        <p data-testid="simple-error-message" className="max-w-xs text-sm font-semibold text-red-600">
+        <p data-testid="simple-error-message" className="max-w-xs text-base font-bold text-[var(--sm-cancel)]">
           {errorMessage}
         </p>
       )}
@@ -43,9 +49,9 @@ export function ResultScreen({ ok, errorMessage, whatsappUrl, onHome }: ResultSc
           target="_blank"
           rel="noopener noreferrer"
           data-testid="simple-whatsapp-link"
-          className="flex min-h-20 w-full max-w-xs items-center justify-center gap-3 rounded-2xl border-2 border-green-600 bg-green-600 p-4 text-white shadow-md active:scale-95"
+          className={cn(ACTION_BTN, 'w-full max-w-xs !border-transparent bg-[var(--sm-whatsapp)]')}
         >
-          <Pic id="whatsapp" size="md" />
+          <ActionLabel pic="whatsapp" phrase="whatsapp" tone="white" />
         </a>
       )}
 
@@ -53,9 +59,9 @@ export function ResultScreen({ ok, errorMessage, whatsappUrl, onHome }: ResultSc
         type="button"
         data-testid="simple-result-home"
         onClick={onHome}
-        className="flex min-h-20 w-full max-w-xs items-center justify-center rounded-2xl border-2 border-line bg-surface p-4 shadow-sm active:scale-95"
+        className={cn(ACTION_BTN, 'w-full max-w-xs bg-surface')}
       >
-        <Pic id="home" size="md" />
+        <ActionLabel pic="home" phrase="home" />
       </button>
     </div>
   )

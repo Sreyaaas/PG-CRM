@@ -69,6 +69,15 @@ export type PhraseKey =
   | 'error-happened'
   | 'practice-mode'
   | 'take-photo'
+  | 'exit-simple'
+  | 'exit'
+  | 'language'
+  | 'yes'
+  | 'no'
+  | 'stop'
+  | 'next'
+  | 'save'
+  | 'exit-short'
 
 type LangMap = Record<Lang, string>
 
@@ -150,7 +159,17 @@ export const PHRASES: Record<PhraseKey, LangMap> = {
   'no-items': { kn: 'ಏನೂ ಇಲ್ಲ', hi: 'कुछ नहीं है', ta: 'ஒன்றுமில்லை', te: 'ఏమీ లేదు', en: 'Nothing here' },
   'error-happened': { kn: 'ಸೇವ್ ಆಗಲಿಲ್ಲ', hi: 'सेव नहीं हुआ', ta: 'சேமிக்க முடியவில்லை', te: 'సేవ్ కాలేదు', en: 'Could not save' },
   'practice-mode': { kn: 'ಪ್ರಾಕ್ಟೀಸ್ ಮೋಡ್', hi: 'प्रैक्टिस मोड', ta: 'பயிற்சி முறை', te: 'ప్రాక్టీస్ మోడ్', en: 'Practice mode' },
+  // New lines: English until a native speaker records them (getPhraseText falls back to English).
+  'exit-simple': { kn: '', hi: '', ta: '', te: '', en: 'Leave Simple Mode? Tap the green tick' },
+  exit: { kn: '', hi: '', ta: '', te: '', en: 'Leave Simple Mode' },
+  language: { kn: 'ಭಾಷೆ ಆರಿಸಿ', hi: 'भाषा चुनें', ta: 'மொழியைத் தேர்ந்தெடுங்கள்', te: 'భాష ఎంచుకోండి', en: 'Choose your language' },
   'take-photo': { kn: 'ಫೋಟೋ ತೆಗೆಯಿರಿ', hi: 'फोटो लें', ta: 'போட்டோ எடுங்கள்', te: 'ఫోటో తీయండి', en: 'Take a photo' },
+  yes: { kn: 'ಹೌದು', hi: 'हाँ', ta: 'ஆம்', te: 'అవును', en: 'Yes' },
+  no: { kn: 'ಬೇಡ', hi: 'नहीं', ta: 'வேண்டாம்', te: 'వద్దు', en: 'No' },
+  stop: { kn: 'ನಿಲ್ಲಿಸಿ', hi: 'रोकें', ta: 'நிறுத்து', te: 'ఆపండి', en: 'Stop' },
+  next: { kn: 'ಮುಂದೆ', hi: 'आगे', ta: 'அடுத்து', te: 'తరువాత', en: 'Next' },
+  save: { kn: 'ಉಳಿಸಿ', hi: 'सेव करें', ta: 'சேமி', te: 'సేవ్ చేయండి', en: 'Save' },
+  'exit-short': { kn: 'ಹೊರಗೆ', hi: 'बाहर', ta: 'வெளியேறு', te: 'బయటకు', en: 'Exit' },
 }
 
 export function getPhraseText(key: PhraseKey, lang: Lang, vars?: Record<string, string | number>): string {

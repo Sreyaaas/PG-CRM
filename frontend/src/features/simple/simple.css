@@ -1,64 +1,280 @@
-/* Simple Mode colour tokens (section 3.8) — always paired with shapes */
-:root {
-  --sm-bed-empty: #16a34a;
-  --sm-bed-empty-bg: #dcfce7;
-  --sm-bed-occupied: #2563eb;
-  --sm-bed-occupied-bg: #dbeafe;
-  --sm-bed-leaving: #ea580c;
-  --sm-bed-leaving-bg: #ffedd5;
-  --sm-bed-booked: #9333ea;
-  --sm-bed-booked-bg: #f3e8ff;
-  --sm-money-due: #dc2626;
-  --sm-money-due-bg: #fee2e2;
-  --sm-ok: #16a34a;
-  --sm-ok-bg: #dcfce7;
-  --sm-cancel: #dc2626;
-  --sm-cancel-bg: #fee2e2;
-  --sm-whatsapp: #16a34a;
-  --sm-whatsapp-bg: #dcfce7;
-  --sm-practice: #ca8a04;
-  --sm-practice-bg: #fef9c3;
-  --sm-neutral: #475569;
-  --sm-neutral-bg: #f1f5f9;
+/*
+ * Simple Mode look: quiet surfaces, big type, colour only where it means something.
+ *
+ * The app's own tokens (page, surface, line, ink), so it follows the app's light and dark theme. Pictures are ink on
+ * a white disc; colour appears only where it means something (red rent due, green empty bed, amber leaving).
+ * Room numbers are set as door plates. Header and footer stay out of the way.
+ *
+ * Motion explains what happened, never decorates: a new screen rises in, home tiles arrive one after another,
+ * buttons give a soft spring when pressed, panels rise like a sheet, a new number pops, and the saved tick draws
+ * itself. All of it stops for people who ask their phone for reduced motion.
+ *
+ * Everything is scoped to .sm-root (the Simple frame).
+ */
+
+.sm-root {
+  /* colour code (section 3.8) on the app's own status colours, so light and dark theme both work */
+  --sm-bed-empty: var(--success);
+  --sm-bed-empty-bg: var(--success-soft);
+  --sm-bed-occupied: var(--info);
+  --sm-bed-occupied-bg: var(--info-soft);
+  --sm-bed-leaving: var(--warning);
+  --sm-bed-leaving-bg: var(--warning-soft);
+  --sm-bed-booked: var(--info-ink);
+  --sm-bed-booked-bg: var(--info-soft);
+  --sm-money-due: var(--danger);
+  --sm-money-due-bg: var(--danger-soft);
+  --sm-ok: var(--success);
+  --sm-ok-bg: var(--success-soft);
+  --sm-cancel: var(--danger);
+  --sm-cancel-bg: var(--danger-soft);
+  --sm-whatsapp: var(--success);
+  --sm-whatsapp-bg: var(--success-soft);
+  --sm-practice: var(--brand-ink);
+  --sm-practice-bg: var(--brand-soft);
+  --sm-turmeric: var(--brand);
+  --sm-neutral: var(--ink);
+  --sm-neutral-bg: var(--surface-2);
+  --sm-ink: var(--ink);
+  /* Text on a green or red button: white in the light theme, near black in the dark one, where the greens and
+     reds are lighter. */
+  --sm-on-status: var(--surface);
+  --sm-plate: var(--surface);
+  --sm-lift: var(--sh-xs);
+  --sm-lift-pressed: none;
+  --sm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --sm-spring: var(--sm-ease-out);
+
+  background-color: var(--page);
+  color: var(--ink);
 }
 
-[data-theme='dark'] {
-  --sm-bed-empty: #4ade80;
-  --sm-bed-empty-bg: #14532d;
-  --sm-bed-occupied: #60a5fa;
-  --sm-bed-occupied-bg: #1e3a8a;
-  --sm-bed-leaving: #fb923c;
-  --sm-bed-leaving-bg: #7c2d12;
-  --sm-bed-booked: #c084fc;
-  --sm-bed-booked-bg: #581c87;
-  --sm-money-due: #f87171;
-  --sm-money-due-bg: #7f1d1d;
-  --sm-ok: #4ade80;
-  --sm-ok-bg: #14532d;
-  --sm-cancel: #f87171;
-  --sm-cancel-bg: #7f1d1d;
-  --sm-whatsapp: #4ade80;
-  --sm-whatsapp-bg: #14532d;
-  --sm-practice: #facc15;
-  --sm-practice-bg: #713f12;
-  --sm-neutral: #cbd5e1;
-  --sm-neutral-bg: #1e293b;
+/* Anything you tap: a white card on the page. Pressing sinks it a little; letting go springs it back. */
+.sm-root .sm-press {
+  border: 1px solid var(--line);
+  box-shadow: var(--sm-lift);
+  transition:
+    transform 380ms var(--sm-spring),
+    box-shadow 200ms ease-out,
+    background-color 160ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+.sm-root .sm-press:active:not(:disabled),
+.sm-root .sm-press[data-holding] {
+  transform: scale(0.98);
+  box-shadow: var(--sm-lift-pressed);
+  transition-duration: 90ms;
+  transition-timing-function: ease-out;
+}
+.sm-root .sm-press:disabled {
+  box-shadow: none;
+}
+.sm-root .sm-press.border-dashed {
+  border: 1.5px dashed var(--line-strong);
+  box-shadow: none;
 }
 
+/* Quiet buttons (header, keypad, rows inside a card): no card, only a soft fill while pressed. */
+.sm-root .sm-ghost,
+.sm-root .sm-key {
+  transition:
+    transform 380ms var(--sm-spring),
+    background-color 160ms ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+.sm-root .sm-ghost:active:not(:disabled),
+.sm-root .sm-key:active:not(:disabled) {
+  transform: scale(0.98);
+  background-color: var(--surface-3);
+  transition-duration: 90ms;
+}
+.sm-root .sm-key {
+  border: 1px solid var(--line);
+  background-color: var(--sm-plate);
+}
+
+/* The chosen one (current language, selected item). */
+.sm-root [aria-pressed='true'].sm-press,
+.sm-root .sm-tile[data-primed='true'] {
+  outline: 2.5px solid var(--sm-ink);
+  outline-offset: 2px;
+}
+.sm-root :is(.sm-press, .sm-ghost, .sm-key):focus-visible {
+  outline: 3px solid var(--sm-bed-occupied);
+  outline-offset: 3px;
+}
+
+/* Home tile: picture top-left, the count large top-right, the name underneath. */
+.sm-root .sm-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 14px 14px 16px;
+  border-radius: var(--r-card);
+  background: var(--sm-plate);
+  text-align: left;
+}
+.sm-root .sm-tile-count {
+  font-size: 2.1rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.sm-root .sm-tile-name {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+/* An information card (not a button). */
+.sm-root .sm-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--sm-plate);
+  box-shadow: var(--sm-lift);
+  padding-top: 1rem;
+}
+
+/* Numbers and amounts */
 .sm-amount {
-  font-size: clamp(2.5rem, 10vw, 3.25rem);
+  font-size: clamp(2.6rem, 11vw, 3.4rem);
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
-.sm-room-number {
-  font-size: clamp(2rem, 8vw, 2.5rem);
-  line-height: 1.05;
+/* Room and bed numbers are set like the painted plate on a PG door: a white plate, a hairline edge and a
+   screw either side. It is the one detail Simple Mode repeats wherever a room is named. */
+.sm-root .sm-room-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  box-shadow: inset 0 -2px 0 var(--line);
+  color: var(--ink);
+  font-size: clamp(1.75rem, 8vw, 2.25rem);
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  font-weight: 800;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.sm-root .sm-room-number::before,
+.sm-root .sm-room-number::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: var(--line-strong);
 }
 
 .sm-tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- motion -------------------------------------------------------------------------------------------- */
+
+@keyframes sm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Home tiles arrive one after another (--i is the tile's place). */
+.sm-root .sm-tile-in {
+  animation: sm-rise 200ms var(--sm-ease-out) both;
+}
+
+@keyframes sm-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* Language and exit panels rise up over the screen. */
+.sm-root .sm-sheet {
+  animation: sm-sheet 200ms var(--sm-ease-out) both;
+}
+
+@keyframes sm-pop {
+  0% {
+    transform: scale(1.08);
+    opacity: 0.6;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+/* A number that just changed (keypad typing, amounts). */
+.sm-root .sm-pop {
+  display: inline-block;
+  animation: none;
+}
+
+/* The saved tick: the circle fills, the ring draws round, then the tick draws. */
+@keyframes sm-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sm-grow {
+  from {
+    transform: scale(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.sm-root .sm-mark-fill {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sm-grow 200ms ease-out both;
+}
+.sm-root .sm-mark-ring,
+.sm-root .sm-mark-check {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: sm-draw 520ms var(--sm-ease-out) forwards;
+}
+.sm-root .sm-mark-check {
+  animation-duration: 340ms;
+  animation-delay: 380ms;
+}
+
+.sm-root .sm-arrive {
+  animation: sm-grow 200ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sm-root *,
+  .sm-root *::before,
+  .sm-root *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+  .sm-root :is(.sm-press, .sm-ghost, .sm-key):active {
+    transform: none !important;
+  }
 }

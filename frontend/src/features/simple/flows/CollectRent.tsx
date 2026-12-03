@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import QRCode from 'qrcode'
 import { useAuth } from '@/features/auth/AuthContext'
 import { useDuesQuery } from '@/features/dues/api'
 import { useLogPayment } from '@/features/payments/api'
@@ -19,6 +18,9 @@ import { useSimpleMode } from '../simpleMode'
 import { useSimpleBoards } from '../useSimpleBoards'
 import { getPhraseText } from '../voice/phrases'
 import { speak } from '../voice/speak'
+import { ActionLabel } from '../parts/ActionLabel'
+import { ACTION_BTN } from '../parts/actionButton'
+import { cn } from '@/lib/utils'
 
 type Step = 'building' | 'room' | 'bed' | 'amount' | 'method' | 'qr' | 'confirm' | 'countdown' | 'result'
 
@@ -44,7 +46,6 @@ export function CollectRent() {
   const [amountRupees, setAmountRupees] = useState('')
   const [method, setMethod] = useState<'cash' | 'upi'>('cash')
   const [utr, setUtr] = useState('')
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
   const [result, setResult] = useState<{ ok: boolean; error?: string | null; whatsappUrl?: string | null }>({
     ok: false,
   })
@@ -93,15 +94,11 @@ export function CollectRent() {
 
   const paise = Number(amountRupees || '0') * 100
 
+  // The resident has already paid on their phone: ask for the 12-digit UPI reference from their screen.
+  // (No QR here: a UPI QR without the building's UPI ID pays nobody.)
   useEffect(() => {
-    if (step !== 'qr') return
-    void speak('enter-upi-number')
-    const rupees = Number(amountRupees || '0')
-    const payload = `upi://pay?am=${rupees}&cu=INR`
-    void QRCode.toDataURL(payload, { width: 220, margin: 1 })
-      .then(setQrDataUrl)
-      .catch(() => setQrDataUrl(null))
-  }, [step, amountRupees])
+    if (step === 'qr') void speak('enter-upi-number')
+  }, [step])
 
   const sendPayment = async () => {
     if (!selectedResidentId || paise <= 0) return
@@ -189,9 +186,9 @@ export function CollectRent() {
           data-testid="collect-amount-next"
           disabled={paise <= 0}
           onClick={() => setStep('method')}
-          className="flex min-h-16 w-full max-w-xs items-center justify-center rounded-2xl border-2 border-green-600 bg-green-600 text-white shadow-sm disabled:opacity-40"
+          className={cn(ACTION_BTN, 'w-full max-w-xs !border-transparent bg-[var(--sm-ok)]')}
         >
-          <Pic id="ok" size="md" />
+          <ActionLabel pic="ok" phrase="next" tone="white" />
         </button>
       </div>
     )
@@ -210,10 +207,10 @@ export function CollectRent() {
               void speak('cash')
               setStep('confirm')
             }}
-            className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-2xl border border-green-600/40 bg-green-50/70 p-4 shadow-xs active:scale-95"
+            className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-4 sm-press"
           >
             <Pic id="cash" size="lg" />
-            <span className="text-sm font-semibold text-ink">{getPhraseText('cash', lang)}</span>
+            <span className="text-[15px] font-bold text-ink">{getPhraseText('cash', lang)}</span>
           </button>
           <button
             type="button"
@@ -223,10 +220,10 @@ export function CollectRent() {
               void speak('upi-qr')
               setStep('qr')
             }}
-            className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-2xl border border-blue-600/40 bg-blue-50/70 p-4 shadow-xs active:scale-95"
+            className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-4 sm-press"
           >
             <Pic id="upi-qr" size="lg" />
-            <span className="text-sm font-semibold text-ink">{getPhraseText('upi-qr', lang)}</span>
+            <span className="text-[15px] font-bold text-ink">{getPhraseText('upi-qr', lang)}</span>
           </button>
         </div>
       </div>
@@ -236,12 +233,11 @@ export function CollectRent() {
   if (effectiveStep === 'qr') {
     return (
       <div data-testid="collect-qr-step" className="flex flex-1 flex-col items-center justify-between gap-1">
-        {qrDataUrl && (
-          <img src={qrDataUrl} alt="UPI QR" className="size-28 rounded-xl border border-line bg-white p-1" />
-        )}
+        <Pic id="upi-qr" size="md" />
+        <p className="text-center text-sm font-semibold text-muted">{getPhraseText('enter-upi-number', lang)}</p>
         <div
           data-testid="collect-utr-display"
-          className="sm-tabular flex min-h-10 w-full max-w-xs items-center justify-center rounded-xl border-2 border-line bg-surface px-3 text-xl font-black tracking-widest text-ink"
+          className="sm-tabular flex min-h-10 w-full max-w-xs items-center justify-center rounded-control border border-line bg-surface px-3 text-xl font-bold tracking-widest text-ink"
         >
           {utr || '____________'}
         </div>

@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from psycopg import Cursor, sql
 from psycopg.rows import DictRow
 
-from app import billing, storage
+from app import billing, fieldcrypt, storage
 from app.deps import Org, require_owner
 from app.errors import error_body
 from app.schemas import MoveOutRequest, NoticeRequest, Resident, ResidentProfileUpdate, Stay, StayCorrection
@@ -136,7 +136,7 @@ def get_resident(resident_id: UUID, ctx: Org) -> Resident:
     """Resident details, signed ID photo URLs, the current stay and past stays."""
     with ctx.tx() as cur:
         cur.execute(
-            """SELECT id, property_id, onboarding_request_id, full_name, phone, email, date_of_birth,
+            """SELECT id, org_id, property_id, onboarding_request_id, full_name, phone, email, date_of_birth,
                       permanent_address, occupation::text AS occupation, employer_or_college, emergency_contact_name,
                       emergency_contact_phone, id_doc_type::text AS id_doc_type, id_doc_number, id_doc_path,
                       selfie_path, is_foreign_national, passport_number, visa_number, visa_expiry,
@@ -149,6 +149,7 @@ def get_resident(resident_id: UUID, ctx: Org) -> Resident:
         row = cur.fetchone()
         if row is None:
             raise HTTPException(404, "Resident not found")
+        fieldcrypt.decrypt_fields(row.pop("org_id"), row)
         cur.execute(
             _SELECT + " WHERE s.resident_id = %s ORDER BY s.check_in_date DESC, s.created_at DESC", (resident_id,)
         )

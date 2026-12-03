@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react'
 import { daysUntilIST } from '@/features/home/useBoards'
+import { AllClear } from '../parts/AllClear'
 import { Pic } from '../pics/Pic'
+import { useSimpleMode } from '../simpleMode'
 import { useSimpleBoards } from '../useSimpleBoards'
+import { getPhraseText } from '../voice/phrases'
 import { speak } from '../voice/speak'
+import { ActionLabel } from '../parts/ActionLabel'
+import { PAGER_BTN } from '../parts/actionButton'
 
 export function Leaving() {
   const { boards, isLoading } = useSimpleBoards()
+  const { prefs } = useSimpleMode()
+  const lang = prefs.lang ?? 'en'
   const [index, setIndex] = useState(0)
 
   const leavingBeds = boards
@@ -37,50 +44,49 @@ export function Leaving() {
 
   if (!current) {
     return (
-      <div data-testid="simple-leaving-empty" className="flex flex-1 flex-col items-center justify-center gap-4">
-        <Pic id="bed-leaving" size="xl" />
-      </div>
+      <AllClear topic="bed-leaving" testId="simple-leaving-empty" />
     )
   }
 
-  const dayOfMonth = vacateDate ? Number(vacateDate.slice(8, 10)) : null
+  // The leaving date in the owner's language ("6 Dec", "6 ಡಿಸೆಂ"), next to how many days are left.
+  const dateText = vacateDate
+    ? new Intl.DateTimeFormat(`${lang}-IN`, { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(
+        new Date(`${vacateDate}T00:00:00+05:30`),
+      )
+    : null
 
   return (
-    <div data-testid="simple-leaving" className="flex flex-1 flex-col items-center justify-between gap-4 py-2">
-      <div className="flex flex-col items-center gap-3">
+    <div data-testid="simple-leaving" className="flex flex-1 flex-col items-center justify-center gap-6 py-2">
+      <div className="flex flex-col items-center gap-4">
         <Pic id="bed-leaving" size="xl" />
-        <div className="flex items-center gap-3">
-          <Pic id="room" size="md" />
-          <span className="sm-room-number text-ink">
-            {current.roomLabel}-{current.label}
-          </span>
-        </div>
+        <span className="sm-room-number">
+          {current.roomLabel}-{current.label}
+        </span>
       </div>
 
-      <div className="flex items-center gap-6 rounded-3xl border-2 border-orange-500 bg-orange-50 px-6 py-4 text-orange-900">
-        <div className="flex flex-col items-center">
-          <Pic id="calendar" size="md" />
-          {dayOfMonth !== null && <span className="sm-room-number">{dayOfMonth}</span>}
-        </div>
+      <div className="sm-card flex min-w-56 flex-col items-center gap-2 px-6 pb-4 text-ink">
+        {dateText && (
+          <span className="flex items-center gap-2 text-lg font-semibold text-muted">
+            <Pic id="calendar" size="sm" variant="bare" className="!size-6 !text-muted" />
+            {dateText}
+          </span>
+        )}
         {daysLeft !== null && (
-          <div data-testid="leaving-days-left" className="flex flex-col items-center">
-            <span className="sm-amount">{daysLeft}</span>
-            <span className="text-sm font-bold">{daysLeft === 1 ? 'day' : 'days'}</span>
-          </div>
+          <span data-testid="leaving-days-left" className="sm-tabular text-3xl font-bold text-[var(--sm-bed-leaving)]">
+            {getPhraseText('days-left', lang, { days: daysLeft })}
+          </span>
         )}
       </div>
 
-      {leavingBeds.length > 1 ? (
+      {leavingBeds.length > 1 && (
         <button
           type="button"
           data-testid="leaving-next"
           onClick={() => setIndex((i) => (i + 1) % leavingBeds.length)}
-          className="flex min-h-16 min-w-28 items-center justify-center rounded-2xl border-2 border-line bg-surface px-6 shadow-sm active:scale-95"
+          className={PAGER_BTN}
         >
-          <Pic id="more" size="md" />
+          <ActionLabel pic="more" phrase="next" />
         </button>
-      ) : (
-        <div />
       )}
     </div>
   )

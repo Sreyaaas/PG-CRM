@@ -5,6 +5,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dev-only-change-me-dev-only-change-me"
 DEV_S3_SECRET = "pgcrm-dev-secret"
+# base64 of 32 bytes. Dev and tests only: production refuses to start with it.
+DEV_DATA_MASTER_KEY = "ZGV2LW9ubHktZGF0YS1tYXN0ZXIta2V5LTMyYnl0ZXM="
 
 
 class Settings(BaseSettings):
@@ -43,6 +45,11 @@ class Settings(BaseSettings):
     vapid_private_key: str | None = None
     vapid_subject: str = "mailto:admin@example.com"
 
+    # Master key for resident identity data (app.fieldcrypt): base64 of 32 random bytes, e.g.
+    # `python -c "import base64,os; print(base64.b64encode(os.urandom(32)).decode())"`. It wraps each organization's
+    # data key and never enters the database. Keep a copy offline: without it the encrypted fields can't be read.
+    data_master_key: str = DEV_DATA_MASTER_KEY
+
     # Error + performance monitoring. Off when no DSN is set (dev, tests).
     sentry_dsn: str | None = None
     sentry_traces_sample_rate: float = 0.1
@@ -55,6 +62,8 @@ class Settings(BaseSettings):
                 raise ValueError("PGCRM_JWT_SECRET must be set in production")
             if self.s3_secret_key == DEV_S3_SECRET:
                 raise ValueError("PGCRM_S3_SECRET_KEY must be set in production")
+            if self.data_master_key == DEV_DATA_MASTER_KEY:
+                raise ValueError("PGCRM_DATA_MASTER_KEY must be set in production")
             bad = [o for o in self.cors_origins if o == "*" or not o.startswith("https://") or "localhost" in o]
             if not self.cors_origins or bad:
                 raise ValueError(f"PGCRM_CORS_ORIGINS must list only the real https frontend origin(s), got {bad}")

@@ -4,6 +4,9 @@ import { Pic } from './Pic'
 import { ALL_PIC_IDS, PICTURES, type PicId } from './pictures'
 
 const SECTION_4_IDS: PicId[] = [
+  // Added with the in-mode language button and exit confirm
+  'exit',
+  'language',
   'bed-empty',
   'bed-occupied',
   'bed-leaving',

@@ -34,10 +34,11 @@ export function SimpleModeSettingsCard() {
             role="switch"
             aria-checked={isSimpleMode}
             data-testid="settings-simple-mode"
+            aria-label="Simple Mode"
             onClick={() => setPref('mode', isSimpleMode ? 'off' : 'on')}
             className={cn(
               'min-h-9 rounded-chip border px-3.5 text-[13px] font-semibold transition-colors',
-              isSimpleMode ? 'border-brand bg-brand text-white' : 'border-line bg-surface-2 text-ink',
+              isSimpleMode ? 'border-brand bg-brand text-on-brand' : 'border-line bg-surface-2 text-ink',
             )}
           >
             {isSimpleMode ? 'On' : 'Off'}
@@ -54,11 +55,12 @@ export function SimpleModeSettingsCard() {
             role="switch"
             aria-checked={prefs.practice === 'on'}
             data-testid="settings-simple-practice"
+            aria-label="Practice mode"
             onClick={() => setPref('practice', prefs.practice === 'on' ? 'off' : 'on')}
             className={cn(
               'min-h-9 rounded-chip border px-3.5 text-[13px] font-semibold transition-colors',
               prefs.practice === 'on'
-                ? 'border-brand bg-brand text-white'
+                ? 'border-brand bg-brand text-on-brand'
                 : 'border-line bg-surface-2 text-ink',
             )}
           >

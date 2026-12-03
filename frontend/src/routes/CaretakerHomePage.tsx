@@ -22,6 +22,7 @@ import { addCounts, greeting, useBoards, type BoardBedWithRoom } from '@/feature
 import { usePropertiesQuery } from '@/features/properties/api'
 import { cn } from '@/lib/utils'
 import { SearchBar } from '@/features/search/GlobalSearch'
+import { SimpleToggle } from '@/features/simple/SimpleToggle'
 
 const DISCOUNT_STATUS: Record<'pending' | 'approved' | 'rejected', { label: string; tone: Tone }> = {
   pending: { label: 'Pending', tone: 'warning' },
@@ -122,6 +123,8 @@ export function CaretakerHomePage({ section = 'Home' }: { section?: string }) {
         title={section === 'Home' ? greeting(session?.me.full_name) : section}
         description={selectedPropName ?? (properties.length === 1 ? properties[0].name : membership?.organization_name)}
       />
+
+      {section === 'Home' && <SimpleToggle />}
 
       {section === 'Home' && <SearchBar />}
 

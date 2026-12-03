@@ -14,7 +14,7 @@ from fastapi import APIRouter, HTTPException, Query
 from psycopg import Cursor
 from psycopg.rows import DictRow
 
-from app import billing, storage
+from app import billing, fieldcrypt, storage
 from app.deps import Org
 from app.schemas import (
     OnboardingApprove,
@@ -66,7 +66,7 @@ def _detail(
     cur: Cursor[DictRow], request_id: UUID, bed_id: UUID | None = None, stay_type: StayType = "monthly"
 ) -> OnboardingRequestDetail:
     cur.execute(
-        """SELECT o.id, o.property_id, p.name AS property_name, o.status::text AS status,
+        """SELECT o.id, o.org_id, o.property_id, p.name AS property_name, o.status::text AS status,
                   o.full_name, o.phone, o.email, o.date_of_birth, o.permanent_address, o.occupation::text AS occupation,
                   o.employer_or_college, o.emergency_contact_name, o.emergency_contact_phone,
                   o.emergency_contact_relation, o.food_preference::text AS food_preference, o.vehicle_number,
@@ -81,6 +81,7 @@ def _detail(
     row = cur.fetchone()
     if row is None:
         raise HTTPException(404, "Onboarding request not found")
+    fieldcrypt.decrypt_fields(row.pop("org_id"), row)
 
     rent = None
     if stay_type == "short_term":

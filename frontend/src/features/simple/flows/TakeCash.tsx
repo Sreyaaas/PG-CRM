@@ -7,6 +7,7 @@ import { CancelCountdown } from '../parts/CancelCountdown'
 import { HoldToConfirm } from '../parts/HoldToConfirm'
 import { NumberPad } from '../parts/NumberPad'
 import { ResultScreen } from '../parts/ResultScreen'
+import { AllClear } from '../parts/AllClear'
 import { Pic } from '../pics/Pic'
 import { PRACTICE_CASH_BALANCES } from '../practice/practiceData'
 import { useSimpleMode } from '../simpleMode'
@@ -68,14 +69,12 @@ export function TakeCash() {
   if (step === 'pick') {
     if (balances.length === 0) {
       return (
-        <div data-testid="simple-cash-empty" className="flex flex-1 flex-col items-center justify-center gap-4">
-          <Pic id="cash" size="xl" />
-        </div>
+        <AllClear topic="cash" testId="simple-cash-empty" />
       )
     }
 
     return (
-      <div data-testid="simple-cash-pick" className="grid grid-cols-1 gap-3">
+      <div data-testid="simple-cash-pick" className="my-auto grid grid-cols-1 gap-3">
         {balances.slice(0, 6).map((row) => {
           const bal = (row as { balance_paise?: number }).balance_paise ?? 0
           const uid = (row as { user_id?: string }).user_id ?? ''
@@ -90,11 +89,11 @@ export function TakeCash() {
                 setAmountRupees(bal > 0 ? String(Math.round(bal / 100)) : '')
                 setStep('amount')
               }}
-              className="flex min-h-24 items-center justify-between gap-3 rounded-2xl border-2 border-line bg-surface px-4 py-3 shadow-sm active:scale-95"
+              className="flex min-h-24 items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 sm-press"
             >
               <div className="flex items-center gap-3">
                 <Pic id="caretaker" size="md" />
-                <span className="text-lg font-extrabold text-ink">{name}</span>
+                <span className="text-lg font-semibold text-ink">{name}</span>
               </div>
               <BigAmount paise={bal} tone="ok" interactive={false} />
             </button>

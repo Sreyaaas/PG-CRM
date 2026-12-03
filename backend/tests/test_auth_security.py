@@ -311,7 +311,12 @@ def test_prod_settings_refuse_dev_secret_and_loose_cors():
 
     with pytest.raises(ValidationError):
         Settings(environment="prod", cors_origins=["https://app.example.in"])  # dev JWT secret
-    ok = {"environment": "prod", "jwt_secret": "x" * 40, "s3_secret_key": "y" * 40}
+    ok = {
+        "environment": "prod",
+        "jwt_secret": "x" * 40,
+        "s3_secret_key": "y" * 40,
+        "data_master_key": "c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0LTMyYg==",
+    }
     for origins in (["*"], ["http://app.example.in"], ["https://localhost:5173"], []):
         with pytest.raises(ValidationError):
             Settings(**ok, cors_origins=origins)

@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useNavigate } from 'react-router-dom'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { CaretakerShell } from '@/components/shells/CaretakerShell'
 import { OwnerShell } from '@/components/shells/OwnerShell'
 import { usePendingApprovalsCount } from '@/features/approvals/useDiscountRequests'
@@ -7,6 +7,17 @@ import { usePendingOnboardingCount } from '@/features/checkins/useCheckins'
 import { DiscountDecisionAlerts } from '@/features/approvals/DiscountDecisionAlerts'
 import { SimpleShell } from '@/features/simple/SimpleShell'
 import { useSimpleMode } from '@/features/simple/simpleMode'
+
+/**
+ * Simple Mode's frame (no scrolling, big fixed buttons) is only for its own screens: home and /s/...
+ * Every other page (Settings, a resident, ...) keeps the normal layout, so it can still scroll.
+ */
+function useInSimpleShell(base: '/owner' | '/caretaker'): boolean {
+  const { isSimpleMode } = useSimpleMode()
+  const { pathname } = useLocation()
+  const path = pathname.replace(/\/+$/, '')
+  return isSimpleMode && (path === base || path.startsWith(`${base}/s/`))
+}
 
 export function RoleRedirect() {
   const { session, membership } = useAuth()
@@ -24,7 +35,7 @@ export function OwnerLayoutRoute() {
   const { session, membership, logout } = useAuth()
   const navigate = useNavigate()
   const approvalsCount = usePendingApprovalsCount()
-  const { isSimpleMode } = useSimpleMode()
+  const inSimpleShell = useInSimpleShell('/owner')
 
   if (!session) {
     return <Navigate to="/login" replace />
@@ -36,7 +47,7 @@ export function OwnerLayoutRoute() {
     return <Navigate to="/caretaker" replace />
   }
 
-  if (isSimpleMode) {
+  if (inSimpleShell) {
     return (
       <SimpleShell>
         <Outlet />
@@ -63,7 +74,7 @@ export function CaretakerLayoutRoute() {
   const { session, membership, logout } = useAuth()
   const navigate = useNavigate()
   const checkInsCount = usePendingOnboardingCount()
-  const { isSimpleMode } = useSimpleMode()
+  const inSimpleShell = useInSimpleShell('/caretaker')
 
   if (!session) {
     return <Navigate to="/login" replace />
@@ -75,7 +86,7 @@ export function CaretakerLayoutRoute() {
     return <Navigate to="/owner" replace />
   }
 
-  if (isSimpleMode) {
+  if (inSimpleShell) {
     return (
       <SimpleShell>
         <Outlet />

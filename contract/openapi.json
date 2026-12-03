@@ -690,6 +690,292 @@
         ]
       }
     },
+    "/api/v1/auth/totp": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Totp Status",
+        "description": "Whether the signed-in user's account has the authenticator lock on.",
+        "operationId": "totp_status_api_v1_auth_totp_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/totp/setup": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Totp Setup",
+        "description": "Step 1: a new secret for the authenticator app to scan. Nothing changes until step 2 confirms a code.",
+        "operationId": "totp_setup_api_v1_auth_totp_setup_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpSetup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Already on"
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/totp/enable": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Totp Enable",
+        "description": "Step 2: the code the app now shows turns the lock on. Returns the recovery codes (shown once) and signs out\nevery other session, so the lock applies to them too.",
+        "operationId": "totp_enable_api_v1_auth_totp_enable_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TotpEnabled"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Wrong code, or setup not started"
+          },
+          "429": {
+            "description": "Too many failed attempts"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/totp/disable": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Totp Disable",
+        "description": "Turn the lock off. Needs a current code from the app (someone holding an unlocked phone can't do it alone).",
+        "operationId": "totp_disable_api_v1_auth_totp_disable_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TotpCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Wrong code"
+          },
+          "429": {
+            "description": "Too many failed attempts"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/properties": {
       "get": {
         "tags": [
@@ -4546,7 +4832,7 @@
           "settlements"
         ],
         "summary": "Settlement Preview",
-        "description": "Owner or a caretaker of the building: the numbers to explain to the resident before settling.",
+        "description": "Owner or a caretaker of the building: the numbers to explain to the resident before settling.\n\nFor a stay on notice it is also the **deposit return estimate**: the rent still to come until the last day,\nany damage the desk estimates, and a ready WhatsApp message telling the resident what they should get back.\nNothing is saved: the real settlement happens after move-out.",
         "operationId": "settlement_preview_api_v1_stays__stay_id__settlement_preview_get",
         "security": [
           {
@@ -4563,6 +4849,39 @@
               "format": "uuid",
               "title": "Stay Id"
             }
+          },
+          {
+            "name": "damage_paise",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000000,
+              "minimum": 0,
+              "description": "Optional estimated damage, in paise",
+              "default": 0,
+              "title": "Damage Paise"
+            },
+            "description": "Optional estimated damage, in paise"
+          },
+          {
+            "name": "damage_note",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What the damage is, e.g. Broken chair",
+              "title": "Damage Note"
+            },
+            "description": "What the damage is, e.g. Broken chair"
           },
           {
             "name": "x-org-id",
@@ -12518,6 +12837,33 @@
             "maxLength": 128,
             "minLength": 6,
             "title": "Password"
+          },
+          "totp_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\s*[0-9]{3}\\s?[0-9]{3}\\s*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totp Code",
+            "description": "6-digit authenticator code. Needed only when the account has the authenticator lock on: without it the API answers 401 with error code `totp_required`"
+          },
+          "recovery_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20,
+                "minLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Code",
+            "description": "One of the recovery codes shown at setup, instead of `totp_code` (lost phone). Using one signs in and turns the authenticator lock off, so it has to be set up again"
           }
         },
         "type": "object",
@@ -15814,6 +16160,38 @@
             "type": "integer",
             "title": "Suggested Net Refund Paise",
             "description": "deposit - exit deduction - pending dues. Negative: the resident still owes"
+          },
+          "rent_to_come_paise": {
+            "type": "integer",
+            "title": "Rent To Come Paise",
+            "description": "Monthly rent not invoiced yet, from this month up to the last day of a stay on notice (the notice rule's last month is paid in full). 0 when there is no last day"
+          },
+          "damage_paise": {
+            "type": "integer",
+            "title": "Damage Paise",
+            "description": "The estimated damage sent in the request (0 if none)"
+          },
+          "estimated_refund_paise": {
+            "type": "integer",
+            "title": "Estimated Refund Paise",
+            "description": "Deposit return estimate if nothing more is paid: suggested net refund - rent to come - damage. Negative: the resident will owe"
+          },
+          "refund_if_rent_paid_paise": {
+            "type": "integer",
+            "title": "Refund If Rent Paid Paise",
+            "description": "Deposit return estimate once all rent is paid: deposit - exit deduction - damage"
+          },
+          "estimate_whatsapp_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Whatsapp Url",
+            "description": "wa.me link with the deposit return estimate for the resident. Only for a stay on notice"
           }
         },
         "type": "object",
@@ -15821,7 +16199,12 @@
           "deposit_held_paise",
           "exit_deduction_paise",
           "pending_dues_paise",
-          "suggested_net_refund_paise"
+          "suggested_net_refund_paise",
+          "rent_to_come_paise",
+          "damage_paise",
+          "estimated_refund_paise",
+          "refund_if_rent_paid_paise",
+          "estimate_whatsapp_url"
         ],
         "title": "SettlementPreview"
       },
@@ -16301,6 +16684,89 @@
           "me"
         ],
         "title": "TokenResponse"
+      },
+      "TotpCodeRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^\\s*[0-9]{3}\\s?[0-9]{3}\\s*$",
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "TotpCodeRequest"
+      },
+      "TotpEnabled": {
+        "properties": {
+          "recovery_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recovery Codes",
+            "description": "Shown once only. Each signs in once without the phone and resets the lock"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recovery_codes"
+        ],
+        "title": "TotpEnabled"
+      },
+      "TotpSetup": {
+        "properties": {
+          "secret": {
+            "type": "string",
+            "title": "Secret",
+            "description": "Base32 secret, for typing into the app when the QR can't be scanned"
+          },
+          "otpauth_url": {
+            "type": "string",
+            "title": "Otpauth Url",
+            "description": "Show as a QR code for the authenticator app to scan"
+          }
+        },
+        "type": "object",
+        "required": [
+          "secret",
+          "otpauth_url"
+        ],
+        "title": "TotpSetup"
+      },
+      "TotpStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "enabled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled At"
+          },
+          "recovery_codes_left": {
+            "type": "integer",
+            "title": "Recovery Codes Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "enabled_at",
+          "recovery_codes_left"
+        ],
+        "title": "TotpStatus"
       },
       "UpiFromQrRequest": {
         "properties": {

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Pic } from '../pics/Pic'
 import { speak } from '../voice/speak'
+import { ActionLabel } from './ActionLabel'
+import { PAGER_BTN } from './actionButton'
 
 export interface RoomOption {
   id: string
@@ -29,23 +31,23 @@ export function RoomPicker({
 
   return (
     <div className="flex flex-1 flex-col justify-between gap-4">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="my-auto grid grid-cols-2 gap-3">
         {slice.map((room) => (
           <button
             key={room.id}
             type="button"
             data-testid={`pick-room-${room.label}`}
             onClick={() => onSelect(room)}
-            className="relative flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-line bg-surface p-3 shadow-sm active:scale-95"
+            className="relative flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-3 sm-press"
           >
             {room.hasDue && (
               <span
                 aria-label="Money due"
-                className="absolute right-3 top-3 size-4 rounded-full bg-red-600 ring-2 ring-white"
+                className="absolute right-3 top-3 size-4 rounded-full ring-2 ring-white bg-[var(--sm-money-due)]"
               />
             )}
             <Pic id="room" size="md" />
-            <span className="sm-room-number text-ink">{room.label}</span>
+            <span className="sm-room-number">{room.label}</span>
           </button>
         ))}
       </div>
@@ -57,9 +59,9 @@ export function RoomPicker({
               type="button"
               data-testid="picker-prev"
               onClick={() => setPage((p) => Math.max(0, p - 1))}
-              className="flex min-h-16 min-w-16 items-center justify-center rounded-2xl border-2 border-line bg-surface px-5"
+              className={PAGER_BTN}
             >
-              <Pic id="back" size="md" />
+              <ActionLabel pic="back" phrase="back" />
             </button>
           ) : (
             <div />
@@ -68,9 +70,9 @@ export function RoomPicker({
             type="button"
             data-testid="picker-more"
             onClick={() => setPage((p) => (p + 1) % totalPages)}
-            className="flex min-h-16 min-w-16 items-center justify-center rounded-2xl border-2 border-line bg-surface px-5"
+            className={PAGER_BTN}
           >
-            <Pic id="more" size="md" />
+            <ActionLabel pic="more" phrase="more" />
           </button>
         </div>
       )}

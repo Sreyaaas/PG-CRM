@@ -47,6 +47,14 @@ _CONSTRAINT_MESSAGES = {
 }
 
 
+class ApiError(HTTPException):
+    """An HTTP error with its own machine code (e.g. 401 `totp_required`), so the app can react to it."""
+
+    def __init__(self, status_code: int, code: str, message: str) -> None:
+        super().__init__(status_code, message)
+        self.code = code
+
+
 def error_body(code: str, message: str) -> dict:
     return {"error": {"code": code, "message": message}}
 
@@ -65,9 +73,12 @@ def _db_error(_: Request, exc: pg.Error) -> JSONResponse:
 
 
 def _http_error(_: Request, exc: HTTPException) -> JSONResponse:
-    code = {401: "unauthenticated", 403: "forbidden", 404: "not_found", 405: "method_not_allowed"}.get(
-        exc.status_code, "error"
-    )
+    code = getattr(exc, "code", None) or {
+        401: "unauthenticated",
+        403: "forbidden",
+        404: "not_found",
+        405: "method_not_allowed",
+    }.get(exc.status_code, "error")
     return JSONResponse(status_code=exc.status_code, content=error_body(code, str(exc.detail)), headers=exc.headers)
 
 

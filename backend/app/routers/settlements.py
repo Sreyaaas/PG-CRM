@@ -6,9 +6,10 @@ the stay must be vacated first (422), one settlement per stay (409), immutable, 
 `net_refund_paise` is a generated column. A negative net means the resident still owes: shown, not blocked.
 """
 
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from psycopg import Cursor
 from psycopg.rows import DictRow
 
@@ -24,7 +25,8 @@ _NOT_FOUND = {404: {"description": "Not found"}}
 # non-deposit invoices of this stay plus the resident's one-off charges (created without a stay), minus the
 # resident's non-void payments except those logged against a deposit invoice or another stay's invoice.
 _PREVIEW = """
-  WITH st AS (SELECT id, resident_id, property_id FROM stays WHERE id = %(stay)s),
+  WITH st AS (SELECT id, resident_id, property_id, status::text AS status, stay_type::text AS stay_type,
+                     rent_paise, check_in_date, expected_vacate_date FROM stays WHERE id = %(stay)s),
   owed AS (
     SELECT i.id, i.amount_paise FROM invoices i JOIN st ON i.resident_id = st.resident_id
      WHERE i.voided_at IS NULL AND i.kind <> 'deposit' AND (i.stay_id = st.id OR i.stay_id IS NULL)
@@ -38,7 +40,18 @@ _PREVIEW = """
            WHERE i.stay_id = st.id AND i.kind = 'deposit' AND pm.voided_at IS NULL)::bigint AS deposit_held_paise,
          coalesce(o.accepted_exit_deduction_paise, p.exit_deduction_paise) AS exit_deduction_paise,
          greatest(0, (SELECT coalesce(sum(amount_paise), 0) FROM owed)
-                   - (SELECT coalesce(sum(amount_paise), 0) FROM paid))::bigint AS pending_dues_paise
+                   - (SELECT coalesce(sum(amount_paise), 0) FROM paid))::bigint AS pending_dues_paise,
+         -- Rent months not invoiced yet up to the last day, with the same eligibility as invoice generation:
+         -- monthly, open, checked in before the month. The notice rule's last month is billed in full.
+         (SELECT st.rent_paise * count(*)
+            FROM generate_series(date_trunc('month', app.today_ist()),
+                                 date_trunc('month', st.expected_vacate_date), interval '1 month') AS m(start)
+           WHERE st.stay_type = 'monthly' AND st.status IN ('active', 'on_notice')
+             AND st.check_in_date < m.start::date
+             AND NOT EXISTS (SELECT 1 FROM invoices i
+                              WHERE i.stay_id = st.id AND i.kind = 'rent' AND i.voided_at IS NULL
+                                AND i.period_start = m.start::date))::bigint AS rent_to_come_paise,
+         st.status, st.expected_vacate_date, r.full_name, r.phone, p.name AS property_name
     FROM st
     JOIN residents r ON r.id = st.resident_id
     JOIN properties p ON p.id = st.property_id
@@ -54,16 +67,54 @@ def _preview(cur: Cursor[DictRow], stay_id: UUID) -> dict:
     return row
 
 
+DamageNote = Annotated[str | None, Query(max_length=80, description="What the damage is, e.g. Broken chair")]
+
+
 @router.get("/stays/{stay_id}/settlement-preview", response_model=SettlementPreview, responses=_NOT_FOUND)
-def settlement_preview(stay_id: UUID, ctx: Org) -> SettlementPreview:
-    """Owner or a caretaker of the building: the numbers to explain to the resident before settling."""
+def settlement_preview(
+    stay_id: UUID,
+    ctx: Org,
+    damage_paise: Annotated[int, Query(ge=0, le=10_000_000, description="Optional estimated damage, in paise")] = 0,
+    damage_note: DamageNote = None,
+) -> SettlementPreview:
+    """Owner or a caretaker of the building: the numbers to explain to the resident before settling.
+
+    For a stay on notice it is also the **deposit return estimate**: the rent still to come until the last day,
+    any damage the desk estimates, and a ready WhatsApp message telling the resident what they should get back.
+    Nothing is saved: the real settlement happens after move-out."""
     with ctx.tx() as cur:
         row = _preview(cur, stay_id)
+    deposit, exit_deduction = row["deposit_held_paise"], row["exit_deduction_paise"]
+    pending, to_come = row["pending_dues_paise"], row["rent_to_come_paise"] or 0
+    net = deposit - exit_deduction - pending
+    estimate = net - to_come - damage_paise
+    if_paid = deposit - exit_deduction - damage_paise
+    estimate_url = None
+    if row["status"] == "on_notice" and row["expected_vacate_date"] is not None:
+        note = " ".join(damage_note.split()) if damage_note else None
+        estimate_url = whatsapp.deposit_estimate_link(
+            phone=row["phone"],
+            full_name=row["full_name"],
+            property_name=row["property_name"],
+            last_day=row["expected_vacate_date"],
+            deposit_paise=deposit,
+            exit_deduction_paise=exit_deduction,
+            damage_paise=damage_paise,
+            damage_note=note,
+            rent_due_paise=pending + to_come,
+            estimated_refund_paise=estimate,
+            refund_if_rent_paid_paise=if_paid,
+        )
     return SettlementPreview(
-        deposit_held_paise=row["deposit_held_paise"],
-        exit_deduction_paise=row["exit_deduction_paise"],
-        pending_dues_paise=row["pending_dues_paise"],
-        suggested_net_refund_paise=row["deposit_held_paise"] - row["exit_deduction_paise"] - row["pending_dues_paise"],
+        deposit_held_paise=deposit,
+        exit_deduction_paise=exit_deduction,
+        pending_dues_paise=pending,
+        suggested_net_refund_paise=net,
+        rent_to_come_paise=to_come,
+        damage_paise=damage_paise,
+        estimated_refund_paise=estimate,
+        refund_if_rent_paid_paise=if_paid,
+        estimate_whatsapp_url=estimate_url,
     )
 
 

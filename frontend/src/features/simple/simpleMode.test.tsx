@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
   getSimpleModeSnapshot,
@@ -62,29 +62,20 @@ describe('SM-01 Simple Mode switch and storage', () => {
     expect(getSimpleModeSnapshot().mode).toBe('on')
   })
 
-  test('[SM-01/AC2,AC3] tapping SimpleToggle turns it on, and turning it off needs a 2-second hold', () => {
-    vi.useFakeTimers()
-    render(<SimpleToggle />)
+  test('[SM-01/AC2] tapping SimpleToggle turns it on; its Exit button asks first when there is a confirm screen', () => {
+    const askToLeave = vi.fn()
+    const { rerender } = render(<SimpleToggle onExit={askToLeave} />)
 
-    const enterBtn = screen.getByTestId('simple-mode-enter')
-    fireEvent.click(enterBtn)
+    fireEvent.click(screen.getByTestId('simple-mode-enter'))
     expect(getSimpleModeSnapshot().mode).toBe('on')
 
-    const exitBtn = screen.getByTestId('simple-mode-exit')
+    rerender(<SimpleToggle onExit={askToLeave} />)
+    fireEvent.click(screen.getByTestId('simple-mode-exit'))
+    expect(askToLeave).toHaveBeenCalledTimes(1)
+    expect(getSimpleModeSnapshot().mode).toBe('on') // the confirm screen decides
 
-    // Release early (1s) -> still on
-    fireEvent.pointerDown(exitBtn)
-    act(() => {
-      vi.advanceTimersByTime(1000)
-    })
-    fireEvent.pointerUp(exitBtn)
-    expect(getSimpleModeSnapshot().mode).toBe('on')
-
-    // Hold full 2s -> turns off
-    fireEvent.pointerDown(exitBtn)
-    act(() => {
-      vi.advanceTimersByTime(2000)
-    })
-    expect(getSimpleModeSnapshot().mode).toBe('off')
+    rerender(<SimpleToggle />)
+    fireEvent.click(screen.getByTestId('simple-mode-exit'))
+    expect(getSimpleModeSnapshot().mode).toBe('off') // no confirm screen: one tap
   })
 })

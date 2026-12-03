@@ -85,7 +85,7 @@ def test_format_inr_indian_grouping():
 @pytest.mark.ac("BE-35", "AC2")
 def test_each_template_produces_the_documented_text():
     url = f"{_base()}/receipt/{TOKEN}"
-    assert set(whatsapp.TEMPLATES) == {"receipt", "reminder", "invoice", "settlement"}
+    assert set(whatsapp.TEMPLATES) == {"receipt", "reminder", "invoice", "settlement", "deposit_estimate"}
     assert (
         whatsapp.receipt_text(
             full_name="Anika Rao", amount_paise=10_500_00, method="upi", property_name="Sunrise HSR", token=TOKEN
@@ -116,6 +116,31 @@ def test_each_template_produces_the_documented_text():
         whatsapp.settlement_text(full_name="  Anika Rao ", property_name="Sunrise HSR", token=TOKEN)
         == f"Hi Anika, your deposit settlement for Sunrise HSR: {url}"
     )
+    estimate = dict(
+        full_name="Ravi Kumar",
+        property_name="Sunrise HSR",
+        last_day=date(2026, 12, 31),
+        deposit_paise=20_000_00,
+        exit_deduction_paise=1_500_00,
+        damage_paise=500_00,
+        damage_note="Broken chair",
+        rent_due_paise=10_000_00,
+        estimated_refund_paise=8_000_00,
+        refund_if_rent_paid_paise=18_000_00,
+    )
+    assert whatsapp.deposit_estimate_text(**estimate) == (
+        "Hi Ravi, your notice for Sunrise HSR is recorded. Last day: 31 Dec 2026.\n\n"
+        "Deposit return estimate\n"
+        "Deposit paid: ₹20,000\n"
+        "- Exit deduction (agreed on Day 1): ₹1,500\n"
+        "- Damage (Broken chair): ₹500\n"
+        "- Rent still to pay: ₹10,000\n"
+        "= You get back: ₹8,000\n\n"
+        "Pay the rent on time and you get back ₹18,000. "
+        "The final amount is confirmed when you move out, after the room check."
+    )
+    owes = whatsapp.deposit_estimate_text(**(estimate | {"damage_paise": 0, "estimated_refund_paise": -2_500_00}))
+    assert "- Damage" not in owes and "= You will still owe: ₹2,500" in owes
 
 
 @pytest.mark.ac("BE-35", "AC2", "AC3")

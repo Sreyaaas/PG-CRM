@@ -47,6 +47,7 @@ import { SetupChecklist } from '@/features/home/SetupChecklist'
 import { TodayAtDeskCard } from '@/features/home/TodayAtDeskCard'
 import { SearchBar } from '@/features/search/GlobalSearch'
 import { LatestActivityLine, OwnerQuickLinks } from '@/features/home/QuickLinks'
+import { SimpleToggle } from '@/features/simple/SimpleToggle'
 
 export function OwnerDashboardPage({
   section = 'Today',
@@ -146,6 +147,9 @@ export function OwnerDashboardPage({
           ) : undefined
         }
       />
+
+      {/* The owner's ask: switch to the picture mode right from the home screen (also in Settings). */}
+      {isHome && <SimpleToggle />}
 
       {isHome && <SearchBar />}
 

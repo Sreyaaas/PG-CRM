@@ -4,19 +4,14 @@ import { Pic } from '../pics/Pic'
 import type { PicId } from '../pics/pictures'
 import { useSimpleBoards } from '../useSimpleBoards'
 import { speak } from '../voice/speak'
+import { ActionLabel } from '../parts/ActionLabel'
+import { PAGER_BTN } from '../parts/actionButton'
 
 const STATUS_PIC: Record<string, PicId> = {
   vacant: 'bed-empty',
   occupied: 'bed-occupied',
   on_notice: 'bed-leaving',
   reserved: 'bed-booked',
-}
-
-const STATUS_STYLE: Record<string, { border: string; bg: string; color: string }> = {
-  vacant: { border: 'var(--sm-bed-empty)', bg: 'var(--sm-bed-empty-bg)', color: 'var(--sm-bed-empty)' },
-  occupied: { border: 'var(--sm-bed-occupied)', bg: 'var(--sm-bed-occupied-bg)', color: 'var(--sm-bed-occupied)' },
-  on_notice: { border: 'var(--sm-bed-leaving)', bg: 'var(--sm-bed-leaving-bg)', color: 'var(--sm-bed-leaving)' },
-  reserved: { border: 'var(--sm-bed-booked)', bg: 'var(--sm-bed-booked-bg)', color: 'var(--sm-bed-booked)' },
 }
 
 const PAGE_SIZE = 6
@@ -63,22 +58,21 @@ export function EmptyBeds() {
     const beds = (room?.beds ?? []).filter((b) => b.is_active)
     return (
       <div className="flex flex-1 flex-col justify-between gap-4">
-        <div className="flex items-center justify-center gap-3">
-          <Pic id="room" size="md" />
-          <span className="sm-room-number text-ink">{selectedRoomLabel}</span>
+        <div className="flex justify-center">
+          <span className="sm-room-number">{selectedRoomLabel}</span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="my-auto grid grid-cols-2 gap-3">
           {beds.slice(0, 6).map((b) => {
             const pic = STATUS_PIC[b.status] ?? 'bed-empty'
             return (
               <div
                 key={b.id}
                 data-testid={`empty-bed-detail-${b.id}`}
-                className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-line bg-surface p-3 shadow-sm"
+                className="flex min-h-[120px] flex-col items-center justify-center gap-2 sm-card p-3"
               >
                 <Pic id={pic} size="lg" />
-                <span className="sm-room-number text-ink">{b.label}</span>
+                <span className="sm-room-number">{b.label}</span>
               </div>
             )
           })}
@@ -88,9 +82,9 @@ export function EmptyBeds() {
           type="button"
           data-testid="room-detail-back"
           onClick={() => setSelectedRoomLabel(null)}
-          className="flex min-h-16 items-center justify-center rounded-2xl border-2 border-line bg-surface px-6"
+          className={`${PAGER_BTN} self-center`}
         >
-          <Pic id="back" size="md" />
+          <ActionLabel pic="back" phrase="back" />
         </button>
       </div>
     )
@@ -102,14 +96,13 @@ export function EmptyBeds() {
 
   return (
     <div data-testid="simple-empty-beds" className="flex flex-1 flex-col justify-between gap-4">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="my-auto grid grid-cols-2 gap-3">
         {slice.map((room) => {
           const activeBeds = (room.beds ?? []).filter((b) => b.is_active)
           const hasVacant = activeBeds.some((b) => b.status === 'vacant')
           const hasLeaving = activeBeds.some((b) => b.status === 'on_notice')
           const hasBooked = activeBeds.some((b) => b.status === 'reserved')
           const dominant = hasVacant ? 'vacant' : hasLeaving ? 'on_notice' : hasBooked ? 'reserved' : 'occupied'
-          const style = STATUS_STYLE[dominant]
 
           return (
             <button
@@ -120,8 +113,7 @@ export function EmptyBeds() {
                 void speak(STATUS_PIC[dominant])
                 setSelectedRoomLabel(room.label)
               }}
-              style={{ borderColor: style.border, backgroundColor: style.bg, color: style.color }}
-              className="flex min-h-[120px] flex-col items-center justify-center gap-1 rounded-2xl border-4 p-3 shadow-sm active:scale-95"
+              className="flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-3 sm-press"
             >
               <Pic id={STATUS_PIC[dominant]} size="md" />
               <span className="sm-room-number">{room.label}</span>
@@ -136,9 +128,9 @@ export function EmptyBeds() {
             type="button"
             data-testid="empty-beds-more"
             onClick={() => setPage((p) => (p + 1) % totalPages)}
-            className="flex min-h-16 min-w-20 items-center justify-center rounded-2xl border-2 border-line bg-surface px-5"
+            className={PAGER_BTN}
           >
-            <Pic id="more" size="md" />
+            <ActionLabel pic="more" phrase="more" />
           </button>
         </div>
       )}

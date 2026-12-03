@@ -40,6 +40,7 @@ import {
 } from './appearance'
 import { useInstallPrompt } from './installPrompt'
 import { AppVersionCard } from './AppVersionCard'
+import { AuthenticatorLockCard } from './AuthenticatorLockCard'
 import { NotificationsCard } from '@/features/notifications/NotificationsCard'
 import { SimpleModeSettingsCard } from '@/features/simple/SimpleModeSettingsCard'
 
@@ -471,6 +472,8 @@ export function SettingsPage() {
           </div>
         </CardBody>
       </Card>
+
+      <AuthenticatorLockCard />
 
       {/* Appearance */}
       <Card>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Pic } from '../pics/Pic'
+import { ActionLabel } from './ActionLabel'
 import { speak, speakText, stopSpeaking } from '../voice/speak'
 
 export interface HelpButtonProps {
@@ -36,9 +37,9 @@ export function HelpButton({ job, stepsText }: HelpButtonProps) {
         data-testid="simple-help-button"
         aria-label="Help"
         onClick={() => void handleClick()}
-        className="flex min-h-16 min-w-16 items-center justify-center rounded-2xl border border-line bg-surface shadow-sm active:scale-95"
+        className="sm-ghost flex size-12 items-center justify-center rounded-full"
       >
-        <Pic id="help" size="sm" />
+        <Pic id="help" size="sm" variant="bare" className="!text-ink" />
       </button>
 
       {videoOpen && (
@@ -62,9 +63,9 @@ export function HelpButton({ job, stepsText }: HelpButtonProps) {
               stopSpeaking()
               setVideoOpen(false)
             }}
-            className="flex min-h-16 min-w-32 items-center justify-center rounded-2xl bg-red-600 p-3 text-white"
+            className="sm-press flex min-h-14 min-w-32 items-center justify-center gap-2 rounded-full !border-transparent bg-[var(--sm-cancel)] px-6"
           >
-            <Pic id="cancel" size="md" />
+            <ActionLabel pic="cancel" phrase="stop" tone="white" />
           </button>
         </div>
       )}

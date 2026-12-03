@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import TypeAdapter
 
-from app import ratelimit, storage, upi
+from app import fieldcrypt, ratelimit, storage, upi
 from app.db import transaction
 from app.errors import error_body
 from app.schemas import (
@@ -85,7 +85,9 @@ def join_submit(qr_slug: str, body: OnboardingSubmit, request: Request) -> Onboa
     with transaction() as cur:
         cur.execute("SELECT api.public_upload_property(%s) AS id", (qr_slug,))
         property_id = cur.fetchone()["id"]
-    if property_id is None:
+        cur.execute("SELECT api.property_org(%s) AS id", (property_id,))
+        org_id = cur.fetchone()["id"]
+    if property_id is None or org_id is None:
         return JSONResponse(status_code=422, content=error_body("invalid", "This QR code is not active"))
 
     prefix = f"onboarding/{property_id}/"
@@ -99,7 +101,13 @@ def join_submit(qr_slug: str, body: OnboardingSubmit, request: Request) -> Onboa
     with transaction() as cur:
         cur.execute(
             "SELECT api.public_submit_onboarding(%s, %s::jsonb, %s::inet, %s) AS id",
-            (qr_slug, json.dumps(body.model_dump(mode="json")), _inet(ip), request.headers.get("user-agent")),
+            (
+                qr_slug,
+                # Identity fields are encrypted before they reach the database (app.fieldcrypt).
+                json.dumps(fieldcrypt.encrypt_fields(org_id, body.model_dump(mode="json"))),
+                _inet(ip),
+                request.headers.get("user-agent"),
+            ),
         )
         return OnboardingSubmitted(request_id=cur.fetchone()["id"])
 

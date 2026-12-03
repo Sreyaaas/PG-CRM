@@ -1,18 +1,22 @@
-import { useEffect } from 'react'
-import { Volume2 } from 'lucide-react'
+import { useEffect, type CSSProperties } from 'react'
+import { Pic } from '../pics/Pic'
 import { cn } from '@/lib/utils'
 import { setSimpleModePref, type SimpleLang } from '../simpleMode'
+import { LANG_OPTIONS } from './languages'
+import { getPhraseText } from './phrases'
 import { speak, stopSpeaking } from './speak'
 
-const LANG_OPTIONS: { lang: SimpleLang; glyph: string; name: string }[] = [
-  { lang: 'kn', glyph: 'ಅ', name: 'Kannada' },
-  { lang: 'hi', glyph: 'अ', name: 'Hindi' },
-  { lang: 'ta', glyph: 'அ', name: 'Tamil' },
-  { lang: 'te', glyph: 'అ', name: 'Telugu' },
-  { lang: 'en', glyph: 'A', name: 'English' },
-]
 
-export function LanguagePicker({ onPicked }: { onPicked?: (lang: SimpleLang) => void }) {
+export function LanguagePicker({
+  onPicked,
+  embedded = false,
+  current = null,
+}: {
+  onPicked?: (lang: SimpleLang) => void
+  /** Inside the Simple frame (changing language later): fill the space between the bars. */
+  embedded?: boolean
+  current?: SimpleLang | null
+}) {
   useEffect(() => {
     let cancelled = false
     async function playSequence() {
@@ -35,25 +39,34 @@ export function LanguagePicker({ onPicked }: { onPicked?: (lang: SimpleLang) => 
   }
 
   return (
-    <div className="flex min-h-[calc(100dvh-5rem)] flex-col items-center justify-center gap-6 p-4">
+    <div
+      data-testid="simple-language-picker"
+      className={cn(
+        'sm-sheet flex flex-col items-center justify-center gap-6 p-4',
+        embedded ? 'min-h-0 flex-1 gap-4 p-1' : 'min-h-[calc(100dvh-5rem)]',
+      )}
+    >
       <div className="flex items-center gap-3">
-        <Volume2 className="size-10 text-brand-ink" aria-hidden="true" />
-        <span className="text-2xl font-extrabold text-ink">Language</span>
+        <Pic id="language" size="lg" />
+        <span className="text-2xl font-bold text-ink">{getPhraseText('language', current ?? 'en')}</span>
       </div>
       <div className="grid w-full max-w-md grid-cols-2 gap-4">
-        {LANG_OPTIONS.map((opt) => (
+        {LANG_OPTIONS.map((opt, i) => (
           <button
             key={opt.lang}
             type="button"
             data-testid={`lang-${opt.lang}`}
             aria-label={opt.name}
+            aria-pressed={current === opt.lang}
             onClick={() => pick(opt.lang)}
+            style={{ '--i': i + 2 } as CSSProperties}
             className={cn(
-              'flex min-h-28 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-line bg-surface p-4 shadow-sm active:scale-95',
+              'sm-press sm-tile-in flex flex-col items-center justify-center gap-1 rounded-card bg-surface p-4',
+              embedded ? 'min-h-24' : 'min-h-28',
             )}
           >
-            <span className="text-5xl font-black text-ink">{opt.glyph}</span>
-            <span className="text-sm font-semibold text-muted">{opt.name}</span>
+            <span className="text-5xl font-bold text-ink">{opt.glyph}</span>
+            <span className="text-sm font-semibold text-muted">{opt.native}</span>
           </button>
         ))}
       </div>

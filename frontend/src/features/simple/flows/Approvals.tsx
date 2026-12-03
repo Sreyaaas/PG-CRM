@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDecideDiscount, usePendingDiscounts } from '@/features/approvals/useDiscountRequests'
 import { BigAmount } from '../parts/BigAmount'
 import { CancelCountdown } from '../parts/CancelCountdown'
 import { HoldToConfirm } from '../parts/HoldToConfirm'
 import { ResultScreen } from '../parts/ResultScreen'
+import { AllClear } from '../parts/AllClear'
 import { Pic } from '../pics/Pic'
 import { PRACTICE_APPROVALS } from '../practice/practiceData'
 import { useSimpleMode } from '../simpleMode'
@@ -94,9 +95,7 @@ export function Approvals() {
 
   if (!current) {
     return (
-      <div data-testid="simple-approvals-empty" className="flex flex-1 flex-col items-center justify-center gap-4">
-        <Pic id="ok" size="xl" />
-      </div>
+      <AllClear topic="discount" testId="simple-approvals-empty" />
     )
   }
 
@@ -105,10 +104,11 @@ export function Approvals() {
       <div className="flex items-center gap-4">
         <Pic id="caretaker" size="md" />
         <Pic id="bed-empty" size="md" />
-        {current.bed_label && <span className="sm-room-number text-ink">{current.bed_label}</span>}
+        {current.bed_label && <span className="sm-room-number">{current.bed_label}</span>}
       </div>
 
-      <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-line bg-surface px-6 py-4 shadow-sm">
+      <div className="sm-card flex flex-col items-center gap-2 px-6 pb-4"
+        style={{ '--card-paint': 'var(--sm-money-due)' } as CSSProperties}>
         <div className="opacity-65 line-through">
           <BigAmount paise={current.floor_rent_paise ?? 0} />
         </div>

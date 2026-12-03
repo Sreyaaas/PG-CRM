@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
-import { Pic } from '../pics/Pic'
 import type { PicId } from '../pics/pictures'
 import { speak, type PhraseKey } from '../voice/speak'
+import { ActionLabel } from './ActionLabel'
+import { ACTION_BTN } from './actionButton'
 
 const HOLD_MS = 1000
 
@@ -15,13 +16,22 @@ export interface HoldToConfirmProps {
   testId?: string
   ariaLabel?: string
   className?: string
+  /** The word beside the picture; by default it follows the tone (Save, Approve, Reject, No). */
+  label?: PhraseKey
+}
+
+const TONE_LABEL: Record<NonNullable<HoldToConfirmProps['tone']>, PhraseKey> = {
+  ok: 'save',
+  approve: 'approve',
+  cancel: 'no',
+  reject: 'reject',
 }
 
 const TONE_CLASS: Record<NonNullable<HoldToConfirmProps['tone']>, string> = {
-  ok: 'border-green-600 bg-green-600 text-white',
-  approve: 'border-green-600 bg-green-600 text-white',
-  cancel: 'border-red-600 bg-red-600 text-white',
-  reject: 'border-red-600 bg-red-600 text-white',
+  ok: 'bg-[var(--sm-ok)] text-[var(--sm-on-status)]',
+  approve: 'bg-[var(--sm-ok)] text-[var(--sm-on-status)]',
+  cancel: 'bg-[var(--sm-cancel)] text-[var(--sm-on-status)]',
+  reject: 'bg-[var(--sm-cancel)] text-[var(--sm-on-status)]',
 }
 
 export function HoldToConfirm({
@@ -33,6 +43,7 @@ export function HoldToConfirm({
   testId = 'hold-to-confirm',
   ariaLabel = 'Press and hold to confirm',
   className,
+  label,
 }: HoldToConfirmProps) {
   const [holding, setHolding] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -83,6 +94,7 @@ export function HoldToConfirm({
       data-testid={testId}
       aria-label={ariaLabel}
       disabled={disabled}
+      data-holding={holding || undefined}
       onPointerDown={startHold}
       onPointerUp={clearHold}
       onPointerLeave={clearHold}
@@ -99,19 +111,19 @@ export function HoldToConfirm({
         }
       }}
       className={cn(
-        'relative flex min-h-20 min-w-20 select-none items-center justify-center overflow-hidden rounded-2xl border-2 px-6 py-3 shadow-md transition-transform active:scale-95 disabled:opacity-40',
+        ACTION_BTN,
+        'relative w-full max-w-xs min-w-16 select-none overflow-hidden !border-transparent',
         TONE_CLASS[tone],
-        holding && 'ring-4 ring-black/20',
         className,
       )}
     >
       <span
         aria-hidden="true"
-        className="absolute inset-y-0 left-0 bg-white/30 transition-none"
+        className="absolute inset-y-0 left-0 bg-[var(--sm-on-status)]/30 transition-none"
         style={{ width: `${progress}%` }}
       />
-      <span className="relative flex items-center gap-3">
-        <Pic id={pic} size="md" />
+      <span className="relative flex items-center gap-2">
+        <ActionLabel pic={pic} phrase={label ?? TONE_LABEL[tone]} tone="white" />
       </span>
     </button>
   )

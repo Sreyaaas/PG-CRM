@@ -14,6 +14,8 @@ import { useSimpleMode } from '../simpleMode'
 import { useSimpleBoards } from '../useSimpleBoards'
 import { getPhraseText } from '../voice/phrases'
 import { speak, type PhraseKey } from '../voice/speak'
+import { ActionLabel } from '../parts/ActionLabel'
+import { PAGER_BTN } from '../parts/actionButton'
 
 const CATEGORIES: { category: ComplaintCategory; pic: PicId }[] = [
   { category: 'water', pic: 'c-water' },
@@ -92,7 +94,7 @@ export function Complaint() {
     const slice = CATEGORIES.slice(catPage * pageSize, catPage * pageSize + pageSize)
     return (
       <div data-testid="complaint-category-step" className="flex flex-1 flex-col justify-between gap-3">
-        <div className="grid grid-cols-2 gap-3">
+        <div className="my-auto grid grid-cols-2 gap-3">
           {slice.map((item) => (
             <button
               key={item.category}
@@ -106,10 +108,10 @@ export function Complaint() {
                   setBuilding({ id: properties[0].id, name: properties[0].name })
                 }
               }}
-              className="flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface p-3 shadow-xs active:scale-95"
+              className="flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-3 sm-press"
             >
               <Pic id={item.pic} size="md" />
-              <span className="text-center text-[13.5px] font-semibold leading-snug text-ink">
+              <span className="text-center text-sm font-semibold leading-snug text-ink">
                 {getPhraseText(item.pic as PhraseKey, lang)}
               </span>
             </button>
@@ -121,9 +123,9 @@ export function Complaint() {
               type="button"
               data-testid="complaint-cat-more"
               onClick={() => setCatPage((p) => (p + 1) % totalPages)}
-              className="flex min-h-16 min-w-20 items-center justify-center rounded-2xl border-2 border-line bg-surface px-5"
+              className={PAGER_BTN}
             >
-              <Pic id="more" size="md" />
+              <ActionLabel pic="more" phrase="more" />
             </button>
           </div>
         )}
@@ -160,8 +162,9 @@ export function Complaint() {
       <div data-testid="complaint-confirm-step" className="flex flex-1 flex-col items-center justify-between gap-4 py-2">
         <Pic id={category ? (`c-${category}` as PicId) : 'complaint'} size="xl" />
 
-        <label className="flex min-h-20 w-full max-w-xs cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-line bg-surface p-3 active:scale-95">
+        <label className="flex min-h-20 w-full max-w-xs cursor-pointer flex-col items-center justify-center gap-1 rounded-card border-dashed bg-surface p-3 sm-press">
           <Pic id={photoName ? 'ok' : 'bill-photo'} size="md" />
+          <span className="text-sm font-semibold text-ink">{getPhraseText('take-photo', lang)}</span>
           <input
             type="file"
             accept="image/*"

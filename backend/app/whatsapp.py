@@ -17,6 +17,17 @@ TEMPLATES = {
     "reminder": "Hi {first_name}, rent of {outstanding} for {property} was due on {due_date}. Pay here: {invoice_url}",
     "invoice": "Hi {first_name}, your rent invoice {invoice_no} of {amount} is due on {due_date}: {invoice_url}",
     "settlement": "Hi {first_name}, your deposit settlement for {property}: {settlement_url}",
+    "deposit_estimate": (
+        "Hi {first_name}, your notice for {property} is recorded. Last day: {last_day}.\n\n"
+        "Deposit return estimate\n"
+        "Deposit paid: {deposit}\n"
+        "- Exit deduction (agreed on Day 1): {exit_deduction}\n"
+        "{damage_line}"
+        "- Rent still to pay: {rent_due}\n"
+        "= {result_label}: {result}\n\n"
+        "Pay the rent on time and you get back {if_paid}. "
+        "The final amount is confirmed when you move out, after the room check."
+    ),
 }
 METHOD_LABELS = {"cash": "Cash", "upi": "UPI", "bank_transfer": "Bank transfer"}
 
@@ -75,6 +86,41 @@ def settlement_text(*, full_name: str, property_name: str, token: str) -> str:
     return TEMPLATES["settlement"].format(
         first_name=first_name(full_name), property=property_name, settlement_url=document_url(token)
     )
+
+
+def deposit_estimate_text(
+    *,
+    full_name: str,
+    property_name: str,
+    last_day: date,
+    deposit_paise: int,
+    exit_deduction_paise: int,
+    damage_paise: int,
+    damage_note: str | None,
+    rent_due_paise: int,
+    estimated_refund_paise: int,
+    refund_if_rent_paid_paise: int,
+) -> str:
+    damage_line = ""
+    if damage_paise > 0:
+        damage_line = f"- Damage{f' ({damage_note})' if damage_note else ''}: {format_inr(damage_paise)}\n"
+    owes = estimated_refund_paise < 0
+    return TEMPLATES["deposit_estimate"].format(
+        first_name=first_name(full_name),
+        property=property_name,
+        last_day=format_date(last_day),
+        deposit=format_inr(deposit_paise),
+        exit_deduction=format_inr(exit_deduction_paise),
+        damage_line=damage_line,
+        rent_due=format_inr(rent_due_paise),
+        result_label="You will still owe" if owes else "You get back",
+        result=format_inr(abs(estimated_refund_paise)),
+        if_paid=format_inr(max(0, refund_if_rent_paid_paise)),
+    )
+
+
+def deposit_estimate_link(*, phone: str, **fields) -> str:
+    return wa_link(phone, deposit_estimate_text(**fields))
 
 
 def receipt_link(*, phone: str, **fields) -> str:

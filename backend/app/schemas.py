@@ -12,9 +12,23 @@ Paise = Annotated[int, Field(ge=0, description="Amount in paise (₹1 = 100)")]
 Role = Literal["owner", "caretaker"]
 
 
+TotpCode = Annotated[str, StringConstraints(pattern=r"^\s*[0-9]{3}\s?[0-9]{3}\s*$")]
+RecoveryCode = Annotated[str, StringConstraints(min_length=10, max_length=20)]
+
+
 class LoginRequest(BaseModel):
     phone: Phone
     password: Annotated[str, StringConstraints(min_length=6, max_length=128)]
+    totp_code: TotpCode | None = Field(
+        default=None,
+        description="6-digit authenticator code. Needed only when the account has the authenticator lock on: "
+        "without it the API answers 401 with error code `totp_required`",
+    )
+    recovery_code: RecoveryCode | None = Field(
+        default=None,
+        description="One of the recovery codes shown at setup, instead of `totp_code` (lost phone). Using one "
+        "signs in and turns the authenticator lock off, so it has to be set up again",
+    )
 
 
 class SignupRequest(BaseModel):
@@ -59,6 +73,29 @@ class RefreshRequest(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: Annotated[str, StringConstraints(min_length=1, max_length=128)]
     new_password: Password
+
+
+class TotpStatus(BaseModel):
+    enabled: bool
+    enabled_at: datetime | None
+    recovery_codes_left: int
+
+
+class TotpSetup(BaseModel):
+    secret: str = Field(description="Base32 secret, for typing into the app when the QR can't be scanned")
+    otpauth_url: str = Field(description="Show as a QR code for the authenticator app to scan")
+
+
+class TotpCodeRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    code: TotpCode
+
+
+class TotpEnabled(BaseModel):
+    recovery_codes: list[str] = Field(
+        description="Shown once only. Each signs in once without the phone and resets the lock"
+    )
 
 
 PropertyName = Annotated[str, StringConstraints(min_length=1, strip_whitespace=True)]
@@ -1156,6 +1193,21 @@ class SettlementPreview(BaseModel):
     )
     suggested_net_refund_paise: int = Field(
         description="deposit - exit deduction - pending dues. Negative: the resident still owes"
+    )
+    rent_to_come_paise: int = Field(
+        description="Monthly rent not invoiced yet, from this month up to the last day of a stay on notice (the "
+        "notice rule's last month is paid in full). 0 when there is no last day"
+    )
+    damage_paise: int = Field(description="The estimated damage sent in the request (0 if none)")
+    estimated_refund_paise: int = Field(
+        description="Deposit return estimate if nothing more is paid: suggested net refund - rent to come - damage. "
+        "Negative: the resident will owe"
+    )
+    refund_if_rent_paid_paise: int = Field(
+        description="Deposit return estimate once all rent is paid: deposit - exit deduction - damage"
+    )
+    estimate_whatsapp_url: str | None = Field(
+        description="wa.me link with the deposit return estimate for the resident. Only for a stay on notice"
     )
 
 

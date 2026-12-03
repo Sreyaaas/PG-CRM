@@ -40,7 +40,7 @@ export function NumberPad({
             type="button"
             data-testid={`${testIdPrefix}-${d}`}
             onClick={() => pressDigit(d)}
-            className="sm-tabular flex min-h-16 min-w-16 items-center justify-center rounded-2xl border-2 border-line bg-surface text-3xl font-extrabold text-ink shadow-sm active:scale-95"
+            className="sm-key sm-tabular flex min-h-16 min-w-16 items-center justify-center rounded-2xl text-3xl font-bold text-ink [@media(max-height:700px)]:min-h-12"
           >
             {d}
           </button>
@@ -51,9 +51,9 @@ export function NumberPad({
         data-testid={`${testIdPrefix}-backspace`}
         aria-label="Backspace"
         onClick={backspace}
-        className="flex min-h-16 min-w-16 items-center justify-center rounded-2xl border-2 border-line bg-surface-2 text-ink shadow-sm active:scale-95"
+        className="sm-ghost flex min-h-16 min-w-16 items-center justify-center rounded-2xl text-ink [@media(max-height:700px)]:min-h-12"
       >
-        <Delete className="size-8" aria-hidden="true" />
+        <Delete className="size-7" strokeWidth={2} aria-hidden="true" />
       </button>
     </div>
   )

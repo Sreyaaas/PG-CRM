@@ -14,11 +14,11 @@ from psycopg import Cursor
 from psycopg.rows import DictRow
 from pydantic import BaseModel, StringConstraints
 
-from app import ratelimit
+from app import ratelimit, totp
 from app.config import get_settings
 from app.db import transaction
 from app.deps import Claims, UserId
-from app.errors import error_body
+from app.errors import ApiError, error_body
 from app.logs import logger, mask_phone
 from app.schemas import (
     ChangePasswordRequest,
@@ -28,6 +28,10 @@ from app.schemas import (
     RefreshRequest,
     SignupRequest,
     TokenResponse,
+    TotpCodeRequest,
+    TotpEnabled,
+    TotpSetup,
+    TotpStatus,
 )
 from app.security import (
     create_access_token,
@@ -104,7 +108,38 @@ def login(body: LoginRequest, request: Request) -> TokenResponse:
             _record_failure(cur, body.phone, ip)
         logger.info("login failed", extra={"phone": mask_phone(body.phone)})
         raise HTTPException(401, "Wrong phone number or password")
+    _check_totp(row["user_id"], body, ip)
     return _start_session(row["user_id"])
+
+
+def _check_totp(user_id: UUID, body: LoginRequest, ip: str) -> None:
+    """Accounts with the authenticator lock on also need a fresh code (or a recovery code, which resets the lock).
+    Wrong codes count towards the same sign-in lock as wrong passwords, so codes can't be guessed."""
+    with transaction() as cur:
+        cur.execute("SELECT * FROM api.auth_get_totp(%s)", (user_id,))
+        lock = cur.fetchone()
+    if lock is None:
+        return
+    if body.recovery_code:
+        with transaction() as cur:
+            code_hash = totp.hash_recovery_code(body.recovery_code)
+            cur.execute("SELECT api.auth_totp_recover(%s, %s) AS ok", (user_id, code_hash))
+            if cur.fetchone()["ok"]:
+                logger.warning("authenticator lock reset with a recovery code")
+                return
+            _record_failure(cur, body.phone, ip)
+        raise ApiError(401, "totp_invalid", "That recovery code is wrong or already used.")
+    if not body.totp_code:
+        raise ApiError(401, "totp_required", "Enter the 6-digit code from your authenticator app.")
+    step = totp.matching_step(lock["secret"], body.totp_code)
+    with transaction() as cur:
+        if step is not None:
+            cur.execute("SELECT api.auth_totp_mark_step(%s, %s) AS ok", (user_id, step))
+            if cur.fetchone()["ok"]:
+                return
+        _record_failure(cur, body.phone, ip)
+    logger.info("login failed: authenticator code", extra={"phone": mask_phone(body.phone)})
+    raise ApiError(401, "totp_invalid", "Wrong or expired code. Wait for a new code in the app and try again.")
 
 
 @router.post("/auth/signup", response_model=TokenResponse, status_code=201)
@@ -213,3 +248,98 @@ def update_me(body: MeUpdate, user_id: UserId) -> Me:
     with transaction(user_id=user_id) as cur:
         cur.execute("UPDATE users SET full_name = %s WHERE id = %s", (body.full_name, user_id))
         return _load_me(cur, user_id)
+
+
+# ---- Authenticator lock (TOTP) ----
+
+
+@router.get("/auth/totp", response_model=TotpStatus)
+def totp_status(user_id: UserId) -> TotpStatus:
+    """Whether the signed-in user's account has the authenticator lock on."""
+    with transaction(user_id=user_id) as cur:
+        cur.execute("SELECT enabled, enabled_at, recovery_codes_left FROM api.totp_status()")
+        return TotpStatus(**cur.fetchone())
+
+
+@router.post("/auth/totp/setup", response_model=TotpSetup, responses={422: {"description": "Already on"}})
+def totp_setup(user_id: UserId) -> TotpSetup:
+    """Step 1: a new secret for the authenticator app to scan. Nothing changes until step 2 confirms a code."""
+    secret = totp.new_secret()
+    with transaction(user_id=user_id) as cur:
+        cur.execute("SELECT api.totp_begin(%s)", (secret,))
+        cur.execute("SELECT phone FROM users WHERE id = %s", (user_id,))
+        phone = cur.fetchone()["phone"]
+    return TotpSetup(secret=secret, otpauth_url=totp.otpauth_url(secret, phone))
+
+
+@router.post(
+    "/auth/totp/enable",
+    response_model=TotpEnabled,
+    responses=_RATE_LIMITED | {422: {"description": "Wrong code, or setup not started"}},
+)
+def totp_enable(body: TotpCodeRequest, claims: Claims, request: Request) -> TotpEnabled | JSONResponse:
+    """Step 2: the code the app now shows turns the lock on. Returns the recovery codes (shown once) and signs out
+    every other session, so the lock applies to them too."""
+    ip = ratelimit.client_ip(request)
+    with transaction(user_id=claims.user_id) as cur:
+        cur.execute("SELECT phone FROM users WHERE id = %s", (claims.user_id,))
+        phone = cur.fetchone()["phone"]
+        if ratelimit.is_limited(cur, ratelimit.LOGIN_PHONE, phone) or ratelimit.is_limited(cur, ratelimit.LOGIN_IP, ip):
+            raise ratelimit.RateLimited(ratelimit.LOGIN_PHONE.window_seconds)
+        cur.execute("SELECT pending_secret FROM api.totp_status()")
+        pending = cur.fetchone()["pending_secret"]
+    if pending is None:
+        return JSONResponse(status_code=422, content=error_body("invalid", "Start the authenticator setup again."))
+    step = totp.matching_step(pending, body.code)
+    if step is None:
+        with transaction() as cur:
+            _record_failure(cur, phone, ip)
+        return JSONResponse(
+            status_code=422, content=error_body("totp_invalid", "That code doesn't match. Check the app and try again.")
+        )
+    codes = totp.new_recovery_codes()
+    with transaction(user_id=claims.user_id) as cur:
+        cur.execute("SELECT api.totp_enable(%s, %s)", (step, [totp.hash_recovery_code(c) for c in codes]))
+        cur.execute(
+            """UPDATE sessions SET revoked_at = now()
+                WHERE user_id = %s AND revoked_at IS NULL AND family_id IS DISTINCT FROM %s""",
+            (claims.user_id, claims.session_id),
+        )
+    logger.info("authenticator lock turned on")
+    return TotpEnabled(recovery_codes=codes)
+
+
+@router.post(
+    "/auth/totp/disable",
+    status_code=204,
+    response_model=None,
+    responses=_RATE_LIMITED | {422: {"description": "Wrong code"}},
+)
+def totp_disable(body: TotpCodeRequest, claims: Claims, request: Request) -> JSONResponse | None:
+    """Turn the lock off. Needs a current code from the app (someone holding an unlocked phone can't do it alone)."""
+    ip = ratelimit.client_ip(request)
+    with transaction(user_id=claims.user_id) as cur:
+        cur.execute("SELECT phone FROM users WHERE id = %s", (claims.user_id,))
+        phone = cur.fetchone()["phone"]
+        if ratelimit.is_limited(cur, ratelimit.LOGIN_PHONE, phone) or ratelimit.is_limited(cur, ratelimit.LOGIN_IP, ip):
+            raise ratelimit.RateLimited(ratelimit.LOGIN_PHONE.window_seconds)
+    with transaction() as cur:
+        cur.execute("SELECT * FROM api.auth_get_totp(%s)", (claims.user_id,))
+        lock = cur.fetchone()
+    if lock is None:
+        return None
+    step = totp.matching_step(lock["secret"], body.code)
+    ok = False
+    with transaction() as cur:
+        if step is not None:
+            cur.execute("SELECT api.auth_totp_mark_step(%s, %s) AS ok", (claims.user_id, step))
+            ok = cur.fetchone()["ok"]
+        if not ok:
+            _record_failure(cur, phone, ip)
+    if not ok:
+        message = "Wrong or expired code. Wait for a new code and try again."
+        return JSONResponse(status_code=422, content=error_body("totp_invalid", message))
+    with transaction(user_id=claims.user_id) as cur:
+        cur.execute("SELECT api.totp_disable()")
+    logger.info("authenticator lock turned off")
+    return None

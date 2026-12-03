@@ -161,6 +161,87 @@ export interface paths {
         patch: operations["update_me_api_v1_me_patch"];
         trace?: never;
     };
+    "/api/v1/auth/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Totp Status
+         * @description Whether the signed-in user's account has the authenticator lock on.
+         */
+        get: operations["totp_status_api_v1_auth_totp_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Totp Setup
+         * @description Step 1: a new secret for the authenticator app to scan. Nothing changes until step 2 confirms a code.
+         */
+        post: operations["totp_setup_api_v1_auth_totp_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Totp Enable
+         * @description Step 2: the code the app now shows turns the lock on. Returns the recovery codes (shown once) and signs out
+         *     every other session, so the lock applies to them too.
+         */
+        post: operations["totp_enable_api_v1_auth_totp_enable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/totp/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Totp Disable
+         * @description Turn the lock off. Needs a current code from the app (someone holding an unlocked phone can't do it alone).
+         */
+        post: operations["totp_disable_api_v1_auth_totp_disable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/properties": {
         parameters: {
             query?: never;
@@ -764,6 +845,10 @@ export interface paths {
         /**
          * Settlement Preview
          * @description Owner or a caretaker of the building: the numbers to explain to the resident before settling.
+         *
+         *     For a stay on notice it is also the **deposit return estimate**: the rent still to come until the last day,
+         *     any damage the desk estimates, and a ready WhatsApp message telling the resident what they should get back.
+         *     Nothing is saved: the real settlement happens after move-out.
          */
         get: operations["settlement_preview_api_v1_stays__stay_id__settlement_preview_get"];
         put?: never;
@@ -2899,6 +2984,16 @@ export interface components {
             phone: string;
             /** Password */
             password: string;
+            /**
+             * Totp Code
+             * @description 6-digit authenticator code. Needed only when the account has the authenticator lock on: without it the API answers 401 with error code `totp_required`
+             */
+            totp_code?: string | null;
+            /**
+             * Recovery Code
+             * @description One of the recovery codes shown at setup, instead of `totp_code` (lost phone). Using one signs in and turns the authenticator lock off, so it has to be set up again
+             */
+            recovery_code?: string | null;
         };
         /** Me */
         Me: {
@@ -4174,6 +4269,31 @@ export interface components {
              * @description deposit - exit deduction - pending dues. Negative: the resident still owes
              */
             suggested_net_refund_paise: number;
+            /**
+             * Rent To Come Paise
+             * @description Monthly rent not invoiced yet, from this month up to the last day of a stay on notice (the notice rule's last month is paid in full). 0 when there is no last day
+             */
+            rent_to_come_paise: number;
+            /**
+             * Damage Paise
+             * @description The estimated damage sent in the request (0 if none)
+             */
+            damage_paise: number;
+            /**
+             * Estimated Refund Paise
+             * @description Deposit return estimate if nothing more is paid: suggested net refund - rent to come - damage. Negative: the resident will owe
+             */
+            estimated_refund_paise: number;
+            /**
+             * Refund If Rent Paid Paise
+             * @description Deposit return estimate once all rent is paid: deposit - exit deduction - damage
+             */
+            refund_if_rent_paid_paise: number;
+            /**
+             * Estimate Whatsapp Url
+             * @description wa.me link with the deposit return estimate for the resident. Only for a stay on notice
+             */
+            estimate_whatsapp_url: string | null;
         };
         /** SetupStep */
         SetupStep: {
@@ -4417,6 +4537,41 @@ export interface components {
             /** Refresh Expires In */
             refresh_expires_in: number;
             me: components["schemas"]["Me"];
+        };
+        /** TotpCodeRequest */
+        TotpCodeRequest: {
+            /** Code */
+            code: string;
+        };
+        /** TotpEnabled */
+        TotpEnabled: {
+            /**
+             * Recovery Codes
+             * @description Shown once only. Each signs in once without the phone and resets the lock
+             */
+            recovery_codes: string[];
+        };
+        /** TotpSetup */
+        TotpSetup: {
+            /**
+             * Secret
+             * @description Base32 secret, for typing into the app when the QR can't be scanned
+             */
+            secret: string;
+            /**
+             * Otpauth Url
+             * @description Show as a QR code for the authenticator app to scan
+             */
+            otpauth_url: string;
+        };
+        /** TotpStatus */
+        TotpStatus: {
+            /** Enabled */
+            enabled: boolean;
+            /** Enabled At */
+            enabled_at: string | null;
+            /** Recovery Codes Left */
+            recovery_codes_left: number;
         };
         /** UpiFromQrRequest */
         UpiFromQrRequest: {
@@ -5092,6 +5247,262 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+        };
+    };
+    totp_status_api_v1_auth_totp_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpStatus"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    totp_setup_api_v1_auth_totp_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpSetup"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Already on */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    totp_enable_api_v1_auth_totp_enable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpEnabled"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong code, or setup not started */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many failed attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    totp_disable_api_v1_auth_totp_disable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TotpCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Wrong code */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many failed attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -7716,7 +8127,12 @@ export interface operations {
     };
     settlement_preview_api_v1_stays__stay_id__settlement_preview_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Optional estimated damage, in paise */
+                damage_paise?: number;
+                /** @description What the damage is, e.g. Broken chair */
+                damage_note?: string | null;
+            };
             header: {
                 /** @description Organization the request acts on */
                 "x-org-id": string;

@@ -14,6 +14,7 @@ import { useAuth } from '@/features/auth/AuthContext'
 import { useLedgerQuery } from '@/features/dues/api'
 import { useReminders } from '@/features/dues/reminders'
 import { useOrgId, usePropertyQuery } from '@/features/properties/api'
+import { DepositEstimateCard } from '@/features/settlement/DepositEstimateCard'
 import {
   getErrorMessage,
   useCheckInMutation,
@@ -265,6 +266,8 @@ export function ResidentDetailPage() {
               </CardBody>
             )}
           </Card>
+
+          {currentStay?.status === 'on_notice' && <DepositEstimateCard stayId={currentStay.id} />}
 
           {photos.length > 0 && (
             <section aria-label="ID photos" className="grid grid-cols-2 gap-3">
