@@ -2571,6 +2571,11 @@ export interface components {
              */
             days_overdue: number;
             /**
+             * Unpaid Months
+             * @description Rent bills (one per month) not fully paid; payments cover the oldest bills first
+             */
+            unpaid_months: number;
+            /**
              * Whatsapp Url
              * @description wa.me link with the rent reminder (outstanding, oldest due date, UPI ID, link to that invoice)
              */

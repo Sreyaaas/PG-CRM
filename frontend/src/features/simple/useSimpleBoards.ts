@@ -35,6 +35,7 @@ export function useSimpleBoards() {
         label: b.label,
         status: b.status,
         is_active: true,
+        base_rent_paise: b.base_rent_paise,
         stay: b.stay ?? null,
       } as unknown as BoardBed)
     }

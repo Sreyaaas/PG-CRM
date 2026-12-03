@@ -396,3 +396,15 @@ def test_reminder_gives_the_upi_id(w):
     assert "UPI" not in unquote(_due(w)["whatsapp_url"])
     _building_upi(w)
     assert "Pay by UPI to srisai@ybl, or scan the QR here:" in unquote(_due(w)["whatsapp_url"])
+
+
+def test_dues_count_the_months_still_unpaid(w):
+    _bill(w, "deposit", 10_000_00, due=w.today - timedelta(days=70))
+    _bill(w, "rent", 8_000_00, due=w.today - timedelta(days=60))
+    _bill(w, "rent", 8_000_00, due=w.today - timedelta(days=30))
+    _bill(w, "rent", 8_000_00, due=w.today)
+    assert _due(w)["unpaid_months"] == 3
+    assert _pay(w, 14_000_00, headers=w.owner_h).status_code == 201  # deposit and half of the oldest month
+    assert _due(w)["unpaid_months"] == 3
+    assert _pay(w, 4_000_00, headers=w.owner_h).status_code == 201  # the oldest month is now paid
+    assert _due(w)["unpaid_months"] == 2

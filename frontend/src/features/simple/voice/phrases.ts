@@ -59,6 +59,10 @@ export type PhraseKey =
   | 'pick-bed'
   | 'say-amount'
   | 'scan-to-pay'
+  | 'rooms'
+  | 'history'
+  | 'all-paid'
+  | 'tenant'
   | 'owner-add-upi'
   | 'saved'
   | 'cancelled'
@@ -151,6 +155,10 @@ export const PHRASES: Record<PhraseKey, LangMap> = {
   'pick-room': { kn: 'ಯಾವ ರೂಮ್?', hi: 'कौन सा कमरा?', ta: 'எந்த அறை?', te: 'ఏ గది?', en: 'Which room?' },
   'pick-bed': { kn: 'ಯಾವ ಬೆಡ್?', hi: 'कौन सा बेड?', ta: 'எந்த படுக்கை?', te: 'ఏ బెడ్?', en: 'Which bed?' },
   'say-amount': { kn: '{amount}', hi: '{amount}', ta: '{amount}', te: '{amount}', en: '{amount}' },
+  rooms: { kn: 'ರೂಮ್‌ಗಳು', hi: 'कमरे', ta: 'அறைகள்', te: 'గదులు', en: 'Rooms' },
+  history: { kn: 'ಹಿಂದಿನ ಪಾವತಿ', hi: 'पिछला हिसाब', ta: 'பழைய கணக்கு', te: 'పాత లెక్క', en: 'History' },
+  tenant: { kn: 'ಬಾಡಿಗೆದಾರ', hi: 'किरायेदार', ta: 'வாடகைதாரர்', te: 'అద్దెదారు', en: 'Tenant' },
+  'all-paid': { kn: 'ಎಲ್ಲಾ ಕಟ್ಟಿದ್ದಾರೆ', hi: 'सब चुका दिया', ta: 'எல்லாம் கட்டியாச்சு', te: 'అంతా కట్టేశారు', en: 'All paid' },
   'scan-to-pay': {
     kn: 'ಈ QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಕಟ್ಟಲಿ',
     hi: 'यह QR स्कैन करके पैसे भेजें',

@@ -172,7 +172,7 @@ def invoice_upi(invoice_id: UUID, ctx: Org) -> InvoiceUpi:
 
 _DUES = """
   WITH billed AS (
-    SELECT resident_id, amount_paise, due_date, created_at, id, public_token,
+    SELECT resident_id, amount_paise, due_date, created_at, id, public_token, kind,
            sum(amount_paise) OVER (PARTITION BY resident_id ORDER BY due_date, created_at, id) AS running
       FROM invoices WHERE voided_at IS NULL
   ),
@@ -180,7 +180,11 @@ _DUES = """
   paid AS (SELECT resident_id, sum(amount_paise) AS total FROM payments WHERE voided_at IS NULL GROUP BY resident_id),
   owing AS (
     SELECT i.resident_id, i.total - coalesce(p.total, 0) AS outstanding, oldest.due_date AS oldest_due_date,
-           oldest.public_token AS oldest_token
+           oldest.public_token AS oldest_token,
+           -- months of rent not fully paid: payments cover the oldest bills first
+           (SELECT count(*) FROM billed b
+             WHERE b.resident_id = i.resident_id AND b.kind = 'rent' AND b.running > coalesce(p.total, 0)
+           )::int AS unpaid_months
       FROM invoiced i
       LEFT JOIN paid p ON p.resident_id = i.resident_id
       -- payments cover the oldest invoices first: the oldest one not fully covered
@@ -190,7 +194,7 @@ _DUES = """
   )
   SELECT r.id AS resident_id, r.full_name, r.phone, b.label AS bed_label,
          (o.outstanding + app.late_fee_total(r.id))::bigint AS outstanding_paise,
-         app.late_fee_total(r.id) AS late_fee_paise, o.oldest_due_date,
+         app.late_fee_total(r.id) AS late_fee_paise, o.oldest_due_date, o.unpaid_months,
          greatest(0, app.today_ist() - o.oldest_due_date) AS days_overdue,
          pr.name AS property_name, o.oldest_token,
          pr.upi_vpa, pr.upi_payee_name, pr.upi_mcc, pr.fallback_upi_id

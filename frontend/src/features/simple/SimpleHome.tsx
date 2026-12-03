@@ -137,8 +137,8 @@ export function SimpleHome() {
   }
   const bedsTile: HomeTileDef = {
     id: 'beds',
-    pic: 'bed-empty',
-    phraseKey: 'bed-empty',
+    pic: 'room',
+    phraseKey: 'rooms',
     to: `${base}/s/beds`,
     count: home?.beds.vacant,
     badgeTone: 'green',

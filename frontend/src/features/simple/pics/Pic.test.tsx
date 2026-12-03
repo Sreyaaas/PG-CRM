@@ -9,6 +9,8 @@ const SECTION_4_IDS: PicId[] = [
   'fixed',
   'new-complaint',
   'late-fee',
+  'history',
+  'tenant',
   // Added with the in-mode language button and exit confirm
   'exit',
   'language',

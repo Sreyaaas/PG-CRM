@@ -19,6 +19,7 @@ import {
   DoorOpen,
   Droplet,
   Flame,
+  History,
   Hammer,
   HandCoins,
   House,
@@ -40,6 +41,7 @@ import {
   Timer,
   TrendingDown,
   Truck,
+  User,
   UserCog,
   UserPlus,
   Users,
@@ -109,6 +111,8 @@ export type PicId =
   | 'fixed'
   | 'new-complaint'
   | 'late-fee'
+  | 'history'
+  | 'tenant'
 
 export interface PicSpec {
   id: PicId
@@ -181,6 +185,8 @@ export const PICTURES: Record<PicId, PicSpec> = {
   fixed: { id: 'fixed', label: 'Fixed', icon: CheckCheck, fg: 'var(--sm-ok)', bg: 'var(--sm-ok-bg)' },
   'new-complaint': { id: 'new-complaint', label: 'New complaint', icon: Plus, fg: 'var(--sm-neutral)', bg: 'var(--sm-plate)' },
   'late-fee': { id: 'late-fee', label: 'Late fee', icon: Timer, fg: 'var(--sm-money-due)', bg: 'var(--sm-money-due-bg)' },
+  history: { id: 'history', label: 'Payment history', icon: History, fg: 'var(--sm-neutral)', bg: 'var(--sm-plate)' },
+  tenant: { id: 'tenant', label: 'Tenant', icon: User, fg: 'var(--sm-neutral)', bg: 'var(--sm-plate)' },
 }
 
 export const ALL_PIC_IDS = Object.keys(PICTURES) as PicId[]

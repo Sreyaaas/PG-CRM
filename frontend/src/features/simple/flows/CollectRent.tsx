@@ -10,6 +10,7 @@ import { AllClear } from '../parts/AllClear'
 import { BigAmount } from '../parts/BigAmount'
 import { CancelCountdown } from '../parts/CancelCountdown'
 import { HoldToConfirm } from '../parts/HoldToConfirm'
+import { MonthsBadge } from '../parts/MonthsBadge'
 import { ResultScreen } from '../parts/ResultScreen'
 import { Pic } from '../pics/Pic'
 import { PRACTICE_DUES } from '../practice/practiceData'
@@ -123,7 +124,10 @@ export function CollectRent() {
             className="sm-press flex min-h-20 shrink-0 items-center gap-3 rounded-card bg-surface px-4 py-3 text-left"
           >
             {d.bed_label && <span className="sm-room-number shrink-0">{d.bed_label}</span>}
-            <span className="min-w-0 flex-1 truncate text-lg font-semibold text-ink">{d.full_name}</span>
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="truncate text-lg font-semibold text-ink">{d.full_name}</span>
+              <MonthsBadge months={d.unpaid_months} />
+            </span>
             <span
               className={cn(
                 'sm-tabular shrink-0 text-lg font-bold',

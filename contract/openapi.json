@@ -11882,6 +11882,11 @@
             "title": "Days Overdue",
             "description": "max(0, today (IST) - oldest_due_date). 0 on the due day itself"
           },
+          "unpaid_months": {
+            "type": "integer",
+            "title": "Unpaid Months",
+            "description": "Rent bills (one per month) not fully paid; payments cover the oldest bills first"
+          },
           "whatsapp_url": {
             "type": "string",
             "title": "Whatsapp Url",
@@ -11901,6 +11906,7 @@
           "late_fee_paise",
           "oldest_due_date",
           "days_overdue",
+          "unpaid_months",
           "whatsapp_url",
           "pay_to"
         ],

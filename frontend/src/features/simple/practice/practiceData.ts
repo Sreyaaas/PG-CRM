@@ -88,6 +88,7 @@ export const PRACTICE_DUES: DueRow[] = [
     late_fee_paise: 20000,
     oldest_due_date: dayISO(-4),
     days_overdue: 4,
+    unpaid_months: 2,
     whatsapp_url: 'https://wa.me/919000000001',
     // Practice: the QR holds plain text, never a real UPI address, so scanning it can't send money anywhere.
     pay_to: { upi_uri: PRACTICE_QR, upi_id: null, payee_name: 'Practice PG' },
@@ -101,6 +102,7 @@ export const PRACTICE_DUES: DueRow[] = [
     late_fee_paise: 0,
     oldest_due_date: dayISO(0),
     days_overdue: 0,
+    unpaid_months: 1,
     whatsapp_url: 'https://wa.me/919000000002',
     pay_to: { upi_uri: PRACTICE_QR, upi_id: null, payee_name: 'Practice PG' },
   },
@@ -190,4 +192,52 @@ export const PRACTICE_CHECKIN_CHARGES = {
   rent_paise: 850000,
   deposit_paise: 1700000,
   maintenance_charge_paise: 50000,
+}
+
+/** The tenant card in practice: who sits in each practice bed, and a short history of bills and payments. */
+export interface PracticeTenant {
+  id: string
+  full_name: string
+  phone: string
+  room_label: string
+  bed_label: string
+  on_notice_until: string | null
+  outstanding_paise: number
+  whatsapp_url: string | null
+  entries: { id: string; entry_date: string; type: 'invoice' | 'payment'; reference: string; amount_paise: number }[]
+}
+
+export const PRACTICE_TENANTS: Record<string, PracticeTenant> = {
+  'p-res-1': {
+    id: 'p-res-1',
+    full_name: 'Arun',
+    phone: '9000000001',
+    room_label: '101',
+    bed_label: '2',
+    on_notice_until: null,
+    outstanding_paise: 870000,
+    whatsapp_url: 'https://wa.me/919000000001',
+    entries: [
+      { id: 'p-e-1', entry_date: dayISO(-64), type: 'invoice', reference: 'INV-1', amount_paise: 850000 },
+      { id: 'p-e-2', entry_date: dayISO(-62), type: 'payment', reference: 'cash', amount_paise: -850000 },
+      { id: 'p-e-3', entry_date: dayISO(-34), type: 'invoice', reference: 'INV-2', amount_paise: 850000 },
+      { id: 'p-e-4', entry_date: dayISO(-30), type: 'payment', reference: 'upi', amount_paise: -850000 },
+      { id: 'p-e-5', entry_date: dayISO(-4), type: 'invoice', reference: 'INV-3', amount_paise: 850000 },
+    ],
+  },
+  'p-res-2': {
+    id: 'p-res-2',
+    full_name: 'Kiran',
+    phone: '9000000002',
+    room_label: '102',
+    bed_label: '1',
+    on_notice_until: dayISO(3),
+    outstanding_paise: 850000,
+    whatsapp_url: 'https://wa.me/919000000002',
+    entries: [
+      { id: 'p-e-6', entry_date: dayISO(-30), type: 'invoice', reference: 'INV-4', amount_paise: 850000 },
+      { id: 'p-e-7', entry_date: dayISO(-29), type: 'payment', reference: 'cash', amount_paise: -850000 },
+      { id: 'p-e-8', entry_date: dayISO(0), type: 'invoice', reference: 'INV-5', amount_paise: 850000 },
+    ],
+  },
 }

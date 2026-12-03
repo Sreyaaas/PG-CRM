@@ -142,7 +142,109 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
     await waitFor(() => expect(screen.getByTestId('leaving-days-left')).toHaveTextContent('4'))
   })
 
-  test('[SM-07/AC1] Rent not paid shows amount, days late, WhatsApp and call buttons', async () => {
+  test('[SM-06] Bed board: a room shows who sleeps in each bed or its rent; tapping a person opens their tenant card and history', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { url } = await reqInfo(input, init)
+        if (url.includes('/api/v1/properties')) return jsonResponse([{ id: 'prop-1', name: 'Main PG' }])
+        if (url.includes('/api/v1/bed-board')) {
+          return jsonResponse({
+            properties: [
+              {
+                id: 'prop-1',
+                rooms: [
+                  {
+                    id: 'r-201',
+                    label: '201',
+                    beds: [
+                      { id: 'b-1', label: 'A', status: 'vacant', is_active: true, base_rent_paise: 900000, stay: null },
+                      {
+                        id: 'b-2',
+                        label: 'B',
+                        status: 'occupied',
+                        is_active: true,
+                        base_rent_paise: 900000,
+                        stay: { status: 'active', resident: { id: 'res-9', full_name: 'Meera Nair' } },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          })
+        }
+        if (url.includes('/api/v1/residents/res-9/ledger')) {
+          return jsonResponse({
+            resident_id: 'res-9',
+            full_name: 'Meera Nair',
+            outstanding_paise: 1800000,
+            late_fees: [],
+            whatsapp_url: 'https://wa.me/919000000009',
+            pay_to: null,
+            entries: [
+              { id: 'e-1', entry_date: '2026-11-05', type: 'invoice', reference: 'INV-1', description: 'Rent', amount_paise: 900000, voided: false, balance_paise: 900000 },
+              { id: 'e-2', entry_date: '2026-12-05', type: 'invoice', reference: 'INV-2', description: 'Rent', amount_paise: 900000, voided: false, balance_paise: 1800000 },
+            ],
+          })
+        }
+        if (url.includes('/api/v1/residents/res-9')) {
+          return jsonResponse({
+            id: 'res-9',
+            full_name: 'Meera Nair',
+            phone: '9000000009',
+            selfie_url: null,
+            current_stay: { room_label: '201', bed_label: 'B', status: 'active', expected_vacate_date: null },
+            past_stays: [],
+          })
+        }
+        if (url.includes('/api/v1/dues')) {
+          return jsonResponse([{ resident_id: 'res-9', unpaid_months: 2, outstanding_paise: 1800000 }])
+        }
+        return jsonResponse([])
+      }),
+    )
+
+    renderRoute(CARETAKER_ME, '/caretaker/s/beds')
+    await waitFor(() => expect(screen.getByTestId('room-square-201')).toBeInTheDocument())
+    expect(screen.getByTestId('room-dot-b-1')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('room-square-201'))
+    expect(screen.getByTestId('empty-bed-detail-b-1')).toHaveTextContent('9,000') // empty: its rent
+    expect(screen.getByTestId('empty-bed-detail-b-2')).toHaveTextContent('Meera') // taken: who sleeps there
+    fireEvent.click(screen.getByTestId('empty-bed-detail-b-2'))
+
+    await waitFor(() => expect(screen.getByTestId('tenant-name')).toHaveTextContent('Meera Nair'))
+    await waitFor(() => expect(screen.getByTestId('tenant-money')).toHaveTextContent('18,000'))
+    await waitFor(() => expect(screen.getByTestId('tenant-months')).toHaveTextContent('2'))
+    expect(screen.getByTestId('tenant-call')).toHaveAttribute('href', 'tel:9000000009')
+    expect(screen.getByTestId('tenant-whatsapp')).toHaveAttribute('href', 'https://wa.me/919000000009')
+    expect(screen.getByTestId('tenant-collect')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('tenant-history-btn'))
+    expect(screen.getByTestId('tenant-entry-e-1')).toHaveTextContent('9,000')
+    expect(screen.getByTestId('tenant-entry-e-2')).toBeInTheDocument()
+  })
+
+  test('[SM-06] Tenant card for the owner: no Collect, and all paid says so', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { url } = await reqInfo(input, init)
+        if (url.includes('/ledger')) {
+          return jsonResponse({ resident_id: 'res-9', full_name: 'Meera Nair', outstanding_paise: 0, late_fees: [], whatsapp_url: null, pay_to: null, entries: [] })
+        }
+        if (url.includes('/api/v1/residents/res-9')) {
+          return jsonResponse({ id: 'res-9', full_name: 'Meera Nair', phone: '9000000009', selfie_url: null, current_stay: null, past_stays: [] })
+        }
+        return jsonResponse([])
+      }),
+    )
+    renderRoute(OWNER_ME, '/owner/s/tenant/res-9')
+    await waitFor(() => expect(screen.getByTestId('tenant-money')).toHaveTextContent('All paid'))
+    expect(screen.queryByTestId('tenant-collect')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('tenant-whatsapp')).not.toBeInTheDocument()
+  })
+
+  test('[SM-07/AC1] Rent not paid lists everyone with the total and months unpaid; a person shows amount, days late, WhatsApp and call', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -152,11 +254,23 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
             jsonResponse([
               {
                 resident_id: 'res-1',
+                full_name: 'Arun',
                 bed_label: '101-1',
                 outstanding_paise: 850000,
                 days_overdue: 5,
+                unpaid_months: 2,
                 whatsapp_url: 'https://wa.me/919876543210',
                 phone: '9876543210',
+              },
+              {
+                resident_id: 'res-2',
+                full_name: 'Kiran',
+                bed_label: '102-1',
+                outstanding_paise: 400000,
+                days_overdue: 0,
+                unpaid_months: 1,
+                whatsapp_url: 'https://wa.me/919876543211',
+                phone: '9876543211',
               },
             ]),
           )
@@ -166,6 +280,11 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
     )
 
     renderRoute(CARETAKER_ME, '/caretaker/s/due')
+    await waitFor(() => expect(screen.getByTestId('due-total')).toHaveTextContent('12,500'))
+    expect(screen.getByTestId('due-total')).toHaveTextContent('2')
+    expect(screen.getByTestId('due-months-res-1')).toHaveTextContent('2')
+    expect(screen.queryByTestId('due-months-res-2')).not.toBeInTheDocument() // one month: no badge
+    fireEvent.click(screen.getByTestId('due-person-res-1'))
     await waitFor(() => expect(screen.getByTestId('due-bed-label')).toHaveTextContent('101-1'))
     expect(screen.getByTestId('due-days-late')).toHaveTextContent('5')
     expect(screen.getByTestId('due-whatsapp')).toHaveAttribute('href', 'https://wa.me/919876543210')

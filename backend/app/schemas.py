@@ -1071,6 +1071,9 @@ class DueRow(BaseModel):
     late_fee_paise: int = Field(description="Late fee worked out for today, not billed yet (billed when they pay)")
     oldest_due_date: date = Field(description="Due date of the oldest invoice not yet covered by payments")
     days_overdue: int = Field(description="max(0, today (IST) - oldest_due_date). 0 on the due day itself")
+    unpaid_months: int = Field(
+        description="Rent bills (one per month) not fully paid; payments cover the oldest bills first"
+    )
     whatsapp_url: str = Field(
         description="wa.me link with the rent reminder (outstanding, oldest due date, UPI ID, link to that invoice)"
     )

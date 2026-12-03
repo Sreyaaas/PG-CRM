@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/features/auth/AuthContext'
+import { formatINR } from '@/lib/money'
 import { BuildingPicker, type BuildingOption } from '../parts/BuildingPicker'
 import { Pic } from '../pics/Pic'
 import type { PicId } from '../pics/pictures'
@@ -14,9 +17,24 @@ const STATUS_PIC: Record<string, PicId> = {
   reserved: 'bed-booked',
 }
 
+const STATUS_DOT: Record<string, string> = {
+  vacant: 'var(--sm-ok)',
+  occupied: 'var(--sm-neutral)',
+  on_notice: 'var(--sm-bed-leaving)',
+  reserved: 'var(--sm-bed-booked)',
+}
+
 const PAGE_SIZE = 6
 
+/**
+ * The bed board: every room as a square with one dot per bed (green empty, grey taken, orange leaving, blue booked).
+ * Tap a room to see its beds: an empty bed shows its rent, a taken bed shows who sleeps there, and tapping that
+ * person opens their tenant card.
+ */
 export function EmptyBeds() {
+  const navigate = useNavigate()
+  const { membership } = useAuth()
+  const base = membership?.role === 'owner' ? '/owner' : '/caretaker'
   const { properties, boards, isLoading } = useSimpleBoards()
   const [selectedBuilding, setSelectedBuilding] = useState<BuildingOption | null>(null)
   const [selectedRoomLabel, setSelectedRoomLabel] = useState<string | null>(null)
@@ -62,17 +80,40 @@ export function EmptyBeds() {
           <span className="sm-room-number">{selectedRoomLabel}</span>
         </div>
 
-        <div className="my-auto grid grid-cols-2 gap-3">
-          {beds.slice(0, 6).map((b) => {
+        <div className="my-auto grid min-h-0 grid-cols-2 gap-3 overflow-y-auto">
+          {beds.map((b) => {
             const pic = STATUS_PIC[b.status] ?? 'bed-empty'
-            return (
+            const tenant = b.stay?.resident ?? null
+            const body = (
+              <>
+                <Pic id={pic} size="lg" />
+                <span className="sm-room-number">{b.label}</span>
+                {tenant ? (
+                  <span className="w-full truncate text-center text-base font-semibold text-ink">
+                    {tenant.full_name.split(' ')[0]}
+                  </span>
+                ) : (
+                  <span className="sm-tabular text-base font-semibold text-muted">{formatINR(b.base_rent_paise)}</span>
+                )}
+              </>
+            )
+            return tenant ? (
+              <button
+                key={b.id}
+                type="button"
+                data-testid={`empty-bed-detail-${b.id}`}
+                onClick={() => navigate(`${base}/s/tenant/${tenant.id}`)}
+                className="sm-press flex min-h-[132px] flex-col items-center justify-center gap-1.5 sm-card p-3"
+              >
+                {body}
+              </button>
+            ) : (
               <div
                 key={b.id}
                 data-testid={`empty-bed-detail-${b.id}`}
-                className="flex min-h-[120px] flex-col items-center justify-center gap-2 sm-card p-3"
+                className="flex min-h-[132px] flex-col items-center justify-center gap-1.5 sm-card p-3"
               >
-                <Pic id={pic} size="lg" />
-                <span className="sm-room-number">{b.label}</span>
+                {body}
               </div>
             )
           })}
@@ -117,6 +158,16 @@ export function EmptyBeds() {
             >
               <Pic id={STATUS_PIC[dominant]} size="md" />
               <span className="sm-room-number">{room.label}</span>
+              <span className="flex flex-wrap justify-center gap-1" aria-hidden="true">
+                {activeBeds.map((b) => (
+                  <span
+                    key={b.id}
+                    data-testid={`room-dot-${b.id}`}
+                    className="size-2.5 rounded-full"
+                    style={{ background: STATUS_DOT[b.status] ?? STATUS_DOT.occupied }}
+                  />
+                ))}
+              </span>
             </button>
           )
         })}
