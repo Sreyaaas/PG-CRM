@@ -12,6 +12,7 @@ import { Pic } from '../pics/Pic'
 import type { PicId } from '../pics/pictures'
 import { useSimpleMode } from '../simpleMode'
 import { useSimpleBoards } from '../useSimpleBoards'
+import { getPhraseText } from '../voice/phrases'
 import { speak, type PhraseKey } from '../voice/speak'
 
 const CATEGORIES: { category: ComplaintCategory; pic: PicId }[] = [
@@ -31,7 +32,8 @@ type Step = 'category' | 'building' | 'room' | 'confirm' | 'countdown' | 'result
 export function Complaint() {
   const navigate = useNavigate()
   const { membership } = useAuth()
-  const { isPractice } = useSimpleMode()
+  const { prefs, isPractice } = useSimpleMode()
+  const lang = prefs.lang ?? 'en'
   const base = membership?.role === 'owner' ? '/owner' : '/caretaker'
 
   const { properties, boards } = useSimpleBoards()
@@ -104,9 +106,12 @@ export function Complaint() {
                   setBuilding({ id: properties[0].id, name: properties[0].name })
                 }
               }}
-              className="flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-line bg-surface p-3 shadow-sm active:scale-95"
+              className="flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface p-3 shadow-xs active:scale-95"
             >
-              <Pic id={item.pic} size="lg" />
+              <Pic id={item.pic} size="md" />
+              <span className="text-center text-[13.5px] font-semibold leading-snug text-ink">
+                {getPhraseText(item.pic as PhraseKey, lang)}
+              </span>
             </button>
           ))}
         </div>

@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils'
 import { Pic } from '../pics/Pic'
 import type { PicId } from '../pics/pictures'
 import { useSimpleMode } from '../simpleMode'
+import { getPhraseText } from '../voice/phrases'
 import { speak, type PhraseKey } from '../voice/speak'
 import { useTapAction } from '../voice/useTapAction'
 
@@ -37,12 +38,13 @@ export function BigTile({
 }: BigTileProps) {
   const { prefs } = useSimpleMode()
   const { primed, handleTap } = useTapAction(phraseKey, onClick)
+  const displayLabel = label ?? getPhraseText(phraseKey, prefs.lang ?? 'en')
 
   return (
     <div
       className={cn(
-        'relative flex min-h-[140px] flex-col items-center justify-center rounded-2xl border-2 bg-surface p-3 shadow-sm transition-all',
-        primed ? 'border-brand ring-4 ring-brand/30' : 'border-line',
+        'relative flex min-h-[112px] flex-col items-center justify-center rounded-2xl border bg-surface p-3 shadow-xs transition-all hover:border-brand/50',
+        primed ? 'border-brand ring-2 ring-brand/30' : 'border-line',
         className,
       )}
     >
@@ -51,14 +53,14 @@ export function BigTile({
         data-testid={testId}
         data-primed={String(primed)}
         onClick={handleTap}
-        className="flex size-full min-h-[116px] flex-col items-center justify-center gap-2 rounded-xl focus:outline-none"
+        className="flex size-full flex-col items-center justify-center gap-2 rounded-xl focus:outline-none"
       >
         <div className="relative">
-          <Pic id={pic} size="lg" />
+          <Pic id={pic} size="md" />
           {typeof count === 'number' && count > 0 && (
             <span
               className={cn(
-                'sm-tabular absolute -right-2 -top-2 flex min-h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-sm font-extrabold shadow',
+                'sm-tabular absolute -right-2 -top-2 flex min-h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold shadow-xs',
                 BADGE_BG[badgeTone],
               )}
             >
@@ -66,7 +68,7 @@ export function BigTile({
             </span>
           )}
         </div>
-        {label && <span className="text-center text-sm font-bold leading-tight text-ink">{label}</span>}
+        <span className="text-center text-[13.5px] font-semibold leading-snug text-ink">{displayLabel}</span>
       </button>
 
       {prefs.tapMode === 'confident' && (
@@ -77,7 +79,7 @@ export function BigTile({
             e.stopPropagation()
             void speak(phraseKey)
           }}
-          className="absolute right-2 top-2 flex size-9 items-center justify-center rounded-full bg-surface-2 text-muted hover:text-ink"
+          className="absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-surface-2 text-muted hover:text-ink"
         >
           <Volume2 className="size-4" aria-hidden="true" />
         </button>

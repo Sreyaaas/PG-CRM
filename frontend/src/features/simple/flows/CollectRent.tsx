@@ -17,6 +17,7 @@ import { Pic } from '../pics/Pic'
 import { PRACTICE_DUES } from '../practice/practiceData'
 import { useSimpleMode } from '../simpleMode'
 import { useSimpleBoards } from '../useSimpleBoards'
+import { getPhraseText } from '../voice/phrases'
 import { speak } from '../voice/speak'
 
 type Step = 'building' | 'room' | 'bed' | 'amount' | 'method' | 'qr' | 'confirm' | 'countdown' | 'result'
@@ -24,7 +25,8 @@ type Step = 'building' | 'room' | 'bed' | 'amount' | 'method' | 'qr' | 'confirm'
 export function CollectRent() {
   const navigate = useNavigate()
   const { membership } = useAuth()
-  const { isPractice } = useSimpleMode()
+  const { prefs, isPractice } = useSimpleMode()
+  const lang = prefs.lang ?? 'en'
   const base = membership?.role === 'owner' ? '/owner' : '/caretaker'
 
   const { properties, boards, isLoading } = useSimpleBoards()
@@ -208,9 +210,10 @@ export function CollectRent() {
               void speak('cash')
               setStep('confirm')
             }}
-            className="flex min-h-[150px] flex-col items-center justify-center gap-2 rounded-3xl border-2 border-green-600 bg-green-50 p-4 shadow-sm active:scale-95"
+            className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-2xl border border-green-600/40 bg-green-50/70 p-4 shadow-xs active:scale-95"
           >
-            <Pic id="cash" size="xl" />
+            <Pic id="cash" size="lg" />
+            <span className="text-sm font-semibold text-ink">{getPhraseText('cash', lang)}</span>
           </button>
           <button
             type="button"
@@ -220,9 +223,10 @@ export function CollectRent() {
               void speak('upi-qr')
               setStep('qr')
             }}
-            className="flex min-h-[150px] flex-col items-center justify-center gap-2 rounded-3xl border-2 border-blue-600 bg-blue-50 p-4 shadow-sm active:scale-95"
+            className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-2xl border border-blue-600/40 bg-blue-50/70 p-4 shadow-xs active:scale-95"
           >
-            <Pic id="upi-qr" size="xl" />
+            <Pic id="upi-qr" size="lg" />
+            <span className="text-sm font-semibold text-ink">{getPhraseText('upi-qr', lang)}</span>
           </button>
         </div>
       </div>

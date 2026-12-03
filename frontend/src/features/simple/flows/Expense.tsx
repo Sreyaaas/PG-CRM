@@ -18,6 +18,7 @@ import { Pic } from '../pics/Pic'
 import type { PicId } from '../pics/pictures'
 import { useSimpleMode } from '../simpleMode'
 import { useSimpleBoards } from '../useSimpleBoards'
+import { getPhraseText } from '../voice/phrases'
 import { speak, type PhraseKey } from '../voice/speak'
 
 const EXPENSE_CATEGORIES: { category: ExpenseCategory; pic: PicId }[] = [
@@ -38,7 +39,8 @@ type Step = 'building' | 'category' | 'amount' | 'photo' | 'countdown' | 'result
 export function Expense() {
   const navigate = useNavigate()
   const { membership } = useAuth()
-  const { isPractice } = useSimpleMode()
+  const { prefs, isPractice } = useSimpleMode()
+  const lang = prefs.lang ?? 'en'
   const orgId = membership?.org_id ?? ''
   const base = membership?.role === 'owner' ? '/owner' : '/caretaker'
 
@@ -119,9 +121,12 @@ export function Expense() {
                 void speak(item.pic as PhraseKey)
                 setStep('amount')
               }}
-              className="flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-line bg-surface p-3 shadow-sm active:scale-95"
+              className="flex min-h-[112px] flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-surface p-3 shadow-xs active:scale-95"
             >
-              <Pic id={item.pic} size="lg" />
+              <Pic id={item.pic} size="md" />
+              <span className="text-center text-[13.5px] font-semibold leading-snug text-ink">
+                {getPhraseText(item.pic as PhraseKey, lang)}
+              </span>
             </button>
           ))}
         </div>

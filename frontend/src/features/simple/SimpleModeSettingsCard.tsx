@@ -18,12 +18,32 @@ const TAP_MODES: { value: SimpleTapMode; label: string }[] = [
 ]
 
 export function SimpleModeSettingsCard() {
-  const { prefs, setPref } = useSimpleMode()
+  const { prefs, isSimpleMode, setPref } = useSimpleMode()
 
   return (
     <Card>
       <CardHeader title="Simple Mode" description="Picture-and-voice mode settings for this phone" />
       <CardBody className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[13.5px] font-medium text-ink">Enable Simple Mode</p>
+            <p className="text-[12px] text-muted">Big icons, voice guidance, and simple screens</p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isSimpleMode}
+            data-testid="settings-simple-mode"
+            onClick={() => setPref('mode', isSimpleMode ? 'off' : 'on')}
+            className={cn(
+              'min-h-9 rounded-chip border px-3.5 text-[13px] font-semibold transition-colors',
+              isSimpleMode ? 'border-brand bg-brand text-white' : 'border-line bg-surface-2 text-ink',
+            )}
+          >
+            {isSimpleMode ? 'On' : 'Off'}
+          </button>
+        </div>
+
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[13.5px] font-medium text-ink">Practice mode</p>

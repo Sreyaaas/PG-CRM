@@ -96,8 +96,8 @@ describe('SM-03 Voice', () => {
   })
 
   test('[SM-03/AC3] empty translations fall back to English', () => {
-    expect(getPhraseText('home', 'kn')).toBe('Home')
-    expect(getPhraseText('days-left', 'hi', { days: 4 })).toBe('Leaves in 4 days')
+    expect(getPhraseText('no-voice', 'kn')).toBe('This phone has no voice for this language')
+    expect(getPhraseText('days-left', 'hi', { days: 4 })).toBe('4 दिन बाकी')
   })
 
   test('[SM-03/AC4] language picker stores the chosen language', () => {

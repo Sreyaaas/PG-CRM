@@ -4,10 +4,12 @@ import { BigAmount } from '../parts/BigAmount'
 import { Pic } from '../pics/Pic'
 import { PRACTICE_DUES } from '../practice/practiceData'
 import { useSimpleMode } from '../simpleMode'
+import { getPhraseText } from '../voice/phrases'
 import { sayAmount } from '../voice/speak'
 
 export function MoneyDue() {
-  const { isPractice } = useSimpleMode()
+  const { prefs, isPractice } = useSimpleMode()
+  const lang = prefs.lang ?? 'en'
   const duesQuery = useDuesQuery(null)
   const [index, setIndex] = useState(0)
 
@@ -73,9 +75,10 @@ export function MoneyDue() {
             rel="noopener noreferrer"
             data-testid="due-whatsapp"
             aria-label="Send WhatsApp reminder"
-            className="flex min-h-16 flex-1 items-center justify-center rounded-2xl border-2 border-green-600 bg-green-600 p-3 text-white shadow-sm active:scale-95"
+            className="flex min-h-16 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border border-green-600 bg-green-600 p-2.5 text-white shadow-xs active:scale-95"
           >
-            <Pic id="whatsapp" size="md" />
+            <Pic id="whatsapp" size="sm" />
+            <span className="text-xs font-semibold">{getPhraseText('whatsapp', lang)}</span>
           </a>
         )}
         {current.phone && (
@@ -83,9 +86,10 @@ export function MoneyDue() {
             href={`tel:${current.phone}`}
             data-testid="due-call"
             aria-label="Call resident"
-            className="flex min-h-16 flex-1 items-center justify-center rounded-2xl border-2 border-line bg-surface p-3 shadow-sm active:scale-95"
+            className="flex min-h-16 flex-1 flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-surface p-2.5 shadow-xs active:scale-95"
           >
-            <Pic id="call" size="md" />
+            <Pic id="call" size="sm" />
+            <span className="text-xs font-semibold text-ink">{getPhraseText('call', lang)}</span>
           </a>
         )}
         {dues.length > 1 && (
