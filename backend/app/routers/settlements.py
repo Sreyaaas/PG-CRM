@@ -23,7 +23,11 @@ _NOT_FOUND = {404: {"description": "Not found"}}
 
 # Pending dues: dues are per resident (BE-30) and payments needn't name an invoice, so this takes the non-void,
 # non-deposit invoices of this stay plus the resident's one-off charges (created without a stay), minus the
-# resident's non-void payments except those logged against a deposit invoice or another stay's invoice.
+# resident's non-void payments (except those logged against another stay's invoice) that aren't the deposit, plus
+# the late fee worked out for today.
+# Deposit held: a payment is always the whole amount owed and rarely names an invoice, so payments cover the
+# resident's bills oldest first (as /dues) and the deposit bills of this stay they cover are held. Payments logged
+# against a deposit invoice (before amounts were fixed) count too, whichever is larger.
 _PREVIEW = """
   WITH st AS (SELECT id, resident_id, property_id, status::text AS status, stay_type::text AS stay_type,
                      rent_paise, check_in_date, expected_vacate_date FROM stays WHERE id = %(stay)s),
@@ -31,16 +35,35 @@ _PREVIEW = """
     SELECT i.id, i.amount_paise FROM invoices i JOIN st ON i.resident_id = st.resident_id
      WHERE i.voided_at IS NULL AND i.kind <> 'deposit' AND (i.stay_id = st.id OR i.stay_id IS NULL)
   ),
+  deposit_bills AS (
+    SELECT i.id FROM invoices i JOIN st ON i.stay_id = st.id WHERE i.voided_at IS NULL AND i.kind = 'deposit'
+  ),
   paid AS (
     SELECT pm.amount_paise FROM payments pm JOIN st ON pm.resident_id = st.resident_id
-     WHERE pm.voided_at IS NULL AND (pm.invoice_id IS NULL OR pm.invoice_id IN (SELECT id FROM owed))
+     WHERE pm.voided_at IS NULL
+       AND (pm.invoice_id IS NULL OR pm.invoice_id IN (SELECT id FROM owed UNION ALL SELECT id FROM deposit_bills))
+  ),
+  covered AS (
+    SELECT b.id, least(b.amount_paise, greatest(0, t.paid - (b.running - b.amount_paise))) AS covered
+      FROM (SELECT i.id, i.amount_paise,
+                   sum(i.amount_paise) OVER (ORDER BY i.due_date, i.created_at, i.id) AS running
+              FROM invoices i JOIN st ON i.resident_id = st.resident_id WHERE i.voided_at IS NULL) b
+     CROSS JOIN (SELECT coalesce(sum(pm.amount_paise), 0) AS paid FROM payments pm JOIN st
+                   ON pm.resident_id = st.resident_id WHERE pm.voided_at IS NULL) t
+  ),
+  held AS (
+    SELECT greatest(
+             (SELECT coalesce(sum(pm.amount_paise), 0) FROM payments pm
+               WHERE pm.invoice_id IN (SELECT id FROM deposit_bills) AND pm.voided_at IS NULL),
+             (SELECT coalesce(sum(c.covered), 0) FROM covered c WHERE c.id IN (SELECT id FROM deposit_bills))
+           )::bigint AS paise
   )
   SELECT st.id AS stay_id, st.resident_id, st.property_id,
-         (SELECT coalesce(sum(pm.amount_paise), 0) FROM payments pm JOIN invoices i ON i.id = pm.invoice_id
-           WHERE i.stay_id = st.id AND i.kind = 'deposit' AND pm.voided_at IS NULL)::bigint AS deposit_held_paise,
+         (SELECT paise FROM held) AS deposit_held_paise,
          coalesce(o.accepted_exit_deduction_paise, p.exit_deduction_paise) AS exit_deduction_paise,
-         greatest(0, (SELECT coalesce(sum(amount_paise), 0) FROM owed)
-                   - (SELECT coalesce(sum(amount_paise), 0) FROM paid))::bigint AS pending_dues_paise,
+         (greatest(0, (SELECT coalesce(sum(amount_paise), 0) FROM owed)
+                   - ((SELECT coalesce(sum(amount_paise), 0) FROM paid) - (SELECT paise FROM held)))
+          + app.late_fee_total(st.resident_id))::bigint AS pending_dues_paise,
          -- Rent months not invoiced yet up to the last day, with the same eligibility as invoice generation:
          -- monthly, open, checked in before the month. The notice rule's last month is billed in full.
          (SELECT st.rent_paise * count(*)

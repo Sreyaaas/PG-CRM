@@ -7,7 +7,7 @@ same behaviour because the rules live in SQL, not in Python.
 from uuid import uuid4
 
 import pytest
-from conftest import BASE_RENT, World, api_client, as_user, raises_sqlstate, rand_phone, rand_utr
+from conftest import BASE_RENT, World, api_client, as_user, owe_in, raises_sqlstate, rand_phone, rand_utr
 
 # --------------------------------------------------------------------------
 # Multi-tenant isolation
@@ -184,6 +184,7 @@ def test_audit_log_written_and_immutable(world: World, admin):
 
 
 def _pay(cur, w: World, amount: int, method: str = "cash", utr: str | None = None, status: str = "verified"):
+    owe_in(cur, w.resident_a, amount)
     cur.execute(
         """INSERT INTO payments (org_id, property_id, resident_id, amount_paise, method, utr_number,
                                  status, received_by)
@@ -671,6 +672,7 @@ def test_caretaker_cannot_create_one_off_invoices(world: World):
 
 def test_payment_flag_reason_only_with_a_flag(world: World, admin):
     with as_user(world.caretaker_a, world.org) as cur:
+        owe_in(cur, world.resident_a, 100000)
         cur.execute(
             """INSERT INTO payments (org_id, property_id, resident_id, amount_paise, method, utr_number, flag_reason)
                VALUES (%s, %s, %s, 100000, 'upi', %s, 'planted') RETURNING id, flag_reason""",

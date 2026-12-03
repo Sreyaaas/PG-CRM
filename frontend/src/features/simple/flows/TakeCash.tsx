@@ -5,18 +5,24 @@ import { getErrorMessage } from '@/features/residents/api'
 import { BigAmount } from '../parts/BigAmount'
 import { CancelCountdown } from '../parts/CancelCountdown'
 import { HoldToConfirm } from '../parts/HoldToConfirm'
-import { NumberPad } from '../parts/NumberPad'
 import { ResultScreen } from '../parts/ResultScreen'
 import { AllClear } from '../parts/AllClear'
 import { Pic } from '../pics/Pic'
 import { PRACTICE_CASH_BALANCES } from '../practice/practiceData'
 import { useSimpleMode } from '../simpleMode'
+import { formatINR } from '@/lib/money'
+import { getPhraseText } from '../voice/phrases'
 
 type Step = 'pick' | 'amount' | 'countdown' | 'result'
 
+/**
+ * The owner takes the cash a caretaker is holding. The amount is what the app says they hold (rent collected in
+ * cash, minus cash spent, minus earlier handovers), so nothing is typed: pick the caretaker, hold to save.
+ */
 export function TakeCash() {
   const navigate = useNavigate()
-  const { isPractice } = useSimpleMode()
+  const { isPractice, prefs } = useSimpleMode()
+  const lang = prefs.lang ?? 'en'
   const balancesQuery = useCashBalances()
   const handover = useRecordHandover()
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID())
@@ -31,10 +37,9 @@ export function TakeCash() {
   const [selectedUser, setSelectedUser] = useState<{ user_id: string; full_name: string; balance_paise: number } | null>(
     null,
   )
-  const [amountRupees, setAmountRupees] = useState('')
   const [result, setResult] = useState<{ ok: boolean; error?: string | null }>({ ok: false })
 
-  const paise = Number(amountRupees || '0') * 100
+  const paise = selectedUser?.balance_paise ?? 0
 
   const sendHandover = async () => {
     if (!selectedUser || paise <= 0) return
@@ -67,7 +72,7 @@ export function TakeCash() {
   }
 
   if (step === 'pick') {
-    if (balances.length === 0) {
+    if (balances.every((b) => b.in_hand_paise <= 0)) {
       return (
         <AllClear topic="cash" testId="simple-cash-empty" />
       )
@@ -75,10 +80,10 @@ export function TakeCash() {
 
     return (
       <div data-testid="simple-cash-pick" className="my-auto grid grid-cols-1 gap-3">
-        {balances.slice(0, 6).map((row) => {
-          const bal = (row as { balance_paise?: number }).balance_paise ?? 0
-          const uid = (row as { user_id?: string }).user_id ?? ''
-          const name = (row as { full_name?: string }).full_name ?? 'Caretaker'
+        {balances.filter((b) => b.in_hand_paise > 0).slice(0, 6).map((row) => {
+          const bal = row.in_hand_paise
+          const uid = row.user_id
+          const name = row.full_name
           return (
             <button
               key={uid}
@@ -86,7 +91,6 @@ export function TakeCash() {
               data-testid={`cash-caretaker-${uid}`}
               onClick={() => {
                 setSelectedUser({ user_id: uid, full_name: name, balance_paise: bal })
-                setAmountRupees(bal > 0 ? String(Math.round(bal / 100)) : '')
                 setStep('amount')
               }}
               className="flex min-h-24 items-center justify-between gap-3 rounded-card bg-surface px-4 py-3 sm-press"
@@ -105,9 +109,15 @@ export function TakeCash() {
 
   if (step === 'amount') {
     return (
-      <div data-testid="simple-cash-amount" className="flex flex-1 flex-col items-center justify-between gap-2">
-        <BigAmount paise={paise} tone="ok" />
-        <NumberPad value={amountRupees} onChange={setAmountRupees} maxLength={6} testIdPrefix="cash-pad" />
+      <div data-testid="simple-cash-amount" className="flex flex-1 flex-col items-center justify-center gap-6">
+        <div className="flex items-center gap-3">
+          <Pic id="caretaker" size="md" />
+          <span className="text-xl font-semibold text-ink">{selectedUser?.full_name}</span>
+        </div>
+        <Pic id="cash-handover" size="xl" />
+        <span data-testid="cash-take-label" className="sm-tabular text-center text-2xl font-bold text-ink">
+          {getPhraseText('take-all', lang, { amount: formatINR(paise) })}
+        </span>
         <HoldToConfirm
           testId="cash-confirm"
           disabled={paise <= 0}

@@ -10,7 +10,9 @@ import { EmptyState, LoadingRows, Notice, PageHeader, StatTile } from '@/compone
 import { LogPaymentSheet } from '@/features/payments/LogPaymentSheet'
 import { getErrorMessage } from '@/features/residents/api'
 import { cn } from '@/lib/utils'
-import { useLedgerQuery, type LedgerEntry } from './api'
+import { useAuth } from '@/features/auth/AuthContext'
+import { useToast } from '@/components/Toast'
+import { useCancelLateFee, useLedgerQuery, type LateFeeDue, type LedgerEntry } from './api'
 
 function LedgerRow({ entry }: { entry: LedgerEntry }) {
   const isPayment = entry.type === 'payment'
@@ -50,6 +52,46 @@ function LedgerRow({ entry }: { entry: LedgerEntry }) {
   )
 }
 
+/** Today's late fee on one rent bill. Billed when the tenant pays; the owner can cancel it before that. */
+function LateFeeRow({ fee, canCancel }: { fee: LateFeeDue; canCancel: boolean }) {
+  const cancel = useCancelLateFee()
+  const { showToast } = useToast()
+  return (
+    <li data-testid="late-fee-row" className="flex min-h-15 items-center gap-3 px-4 py-3 sm:px-5">
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[14.5px] font-medium text-ink">
+          Late fee, {fee.days_late} day{fee.days_late === 1 ? '' : 's'}
+        </div>
+        <div className="text-[12.5px] text-muted">
+          For {fee.invoice_no}. Added to the bill when they pay
+        </div>
+      </div>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <Money paise={fee.fee_paise} className="text-[14.5px] font-semibold text-ink" />
+        {canCancel && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={cancel.isPending}
+            onClick={() =>
+              cancel.mutate(
+                { invoiceId: fee.invoice_id, reason: 'Cancelled by the owner' },
+                {
+                  onSuccess: () => showToast('Late fee cancelled', 'success'),
+                  onError: (err) => showToast(getErrorMessage(err, 'Unable to cancel the late fee.'), 'error'),
+                },
+              )
+            }
+          >
+            Cancel late fee
+          </Button>
+        )}
+      </div>
+    </li>
+  )
+}
+
 export function LedgerPage() {
   const { residentId } = useParams<{ residentId: string }>()
   const { pathname } = useLocation()
@@ -57,6 +99,8 @@ export function LedgerPage() {
   const query = useLedgerQuery(residentId)
   const ledger = query.data
   const [logging, setLogging] = useState(false)
+  const { membership } = useAuth()
+  const isOwner = membership?.role === 'owner'
 
   return (
     <div className="flex max-w-2xl flex-col gap-5 pb-8">
@@ -90,6 +134,9 @@ export function LedgerPage() {
           <CardList>
             {ledger.entries.map((e) => (
               <LedgerRow key={`${e.type}-${e.id}`} entry={e} />
+            ))}
+            {ledger.late_fees.map((f) => (
+              <LateFeeRow key={`late-${f.invoice_id}`} fee={f} canCancel={isOwner} />
             ))}
           </CardList>
         )}

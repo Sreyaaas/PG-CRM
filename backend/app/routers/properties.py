@@ -14,7 +14,8 @@ router = APIRouter(tags=["properties"])
 _COLUMNS = """
   id, name, address, locality, qr_slug, upi_vpa, upi_payee_name, upi_mcc, fallback_upi_id, bank_details,
   short_term_daily_rate_paise, exit_deduction_paise, house_rules, rent_due_day, security_deposit_paise,
-  maintenance_charge_paise, notice_deadline_day, is_active, created_at, updated_at
+  maintenance_charge_paise, notice_deadline_day, late_fee_mode, late_fee_paise, late_fee_cap_paise,
+  checkin_needs_owner, is_active, created_at, updated_at
 """
 
 

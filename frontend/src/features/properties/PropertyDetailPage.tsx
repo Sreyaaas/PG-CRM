@@ -103,6 +103,24 @@ export function PropertyDetailPage() {
             <Money paise={p.maintenance_charge_paise} />
           </Row>
           <Row label="Notice deadline day">{p.notice_deadline_day}</Row>
+          <Row label="Late fee">
+            {/* A building saved before late fees existed (or cached on the phone) has no late-fee fields: None. */}
+            {(p.late_fee_mode !== 'per_day' && p.late_fee_mode !== 'once') || !p.late_fee_paise ? (
+              'None'
+            ) : (
+              <>
+                <Money paise={p.late_fee_paise} />
+                {p.late_fee_mode === 'per_day' ? ' a day' : ' once'}
+                {p.late_fee_mode === 'per_day' && p.late_fee_cap_paise != null && (
+                  <>
+                    {', up to '}
+                    <Money paise={p.late_fee_cap_paise} />
+                  </>
+                )}
+              </>
+            )}
+          </Row>
+          <Row label="New tenants approved by">{p.checkin_needs_owner ? 'You only' : 'You or a caretaker'}</Row>
           <Row label="Exit deduction">
             <Money paise={p.exit_deduction_paise} />
           </Row>

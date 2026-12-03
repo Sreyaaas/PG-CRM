@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { Check, FilePlus2, HandCoins, IndianRupee, MessageCircle, Download } from 'lucide-react'
+import { Check, HandCoins, IndianRupee, MessageCircle, Download } from 'lucide-react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { DateText } from '@/components/DateText'
 import { Money } from '@/components/Money'
-import { useToast } from '@/components/Toast'
 import { Chip } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardList } from '@/components/ui/card'
@@ -15,7 +14,7 @@ import { getErrorMessage } from '@/features/residents/api'
 import { LogPaymentSheet } from '@/features/payments/LogPaymentSheet'
 import { PayerPickerSheet, type Payer } from '@/features/payments/PayerPickerSheet'
 import { downloadCsv, paiseToRupeesText, toCsv, todayIST } from '@/lib/csv'
-import { useDuesQuery, useGenerateInvoices, type DueRow } from './api'
+import { useDuesQuery, type DueRow } from './api'
 import { useReminders } from './reminders'
 
 function overdueLabel(days: number): string {
@@ -152,7 +151,6 @@ function RemindAllSheet({
 export function DuesPage() {
   const { pathname } = useLocation()
   const { membership } = useAuth()
-  const { showToast } = useToast()
   const [propertyId, setPropertyId] = useState<string | null>(null)
   const [remindAllOpen, setRemindAllOpen] = useState(false)
   const [logFor, setLogFor] = useState<Payer | null>(null)
@@ -175,21 +173,12 @@ export function DuesPage() {
 
   const properties = usePropertiesQuery()
   const dues = useDuesQuery(propertyId)
-  const generate = useGenerateInvoices()
 
   const allRows = dues.data ?? []
   const overdueRows = allRows.filter((r) => r.days_overdue > 0)
   const rows = overdueOnly ? overdueRows : allRows
   const total = allRows.reduce((sum, r) => sum + r.outstanding_paise, 0)
   const overdueTotal = overdueRows.reduce((sum, r) => sum + r.outstanding_paise, 0)
-
-  function handleGenerate() {
-    generate.mutate(propertyId, {
-      onSuccess: (res) =>
-        showToast(`Created ${res.created} ${res.created === 1 ? 'invoice' : 'invoices'}`, 'success'),
-      onError: (err) => showToast(getErrorMessage(err, 'Unable to create invoices.'), 'error'),
-    })
-  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -215,10 +204,6 @@ export function DuesPage() {
                   <HandCoins aria-hidden="true" />
                   Cash in hand
                 </Link>
-              </Button>
-              <Button type="button" variant="secondary" disabled={generate.isPending} onClick={handleGenerate}>
-                <FilePlus2 aria-hidden="true" />
-                {generate.isPending ? 'Creating invoices…' : "Generate this month's invoices"}
               </Button>
               {rows.length > 0 && (
                 <Button

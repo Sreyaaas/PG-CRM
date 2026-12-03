@@ -1,4 +1,7 @@
+import type { CashBalance, CashLedger } from '@/features/cash/useCash'
+import type { DueRow } from '@/features/dues/api'
 import type { HomeReport } from '@/features/home/api'
+import type { BedOption } from '../parts/BedPicker'
 
 export const PRACTICE_HOME: HomeReport = {
   role: 'owner',
@@ -15,6 +18,7 @@ export const PRACTICE_HOME: HomeReport = {
   overdue_count: 1,
   overdue_paise: 850000,
   open_complaints: 1,
+  cash_in_hand_paise: 1250000,
   moving_out_soon: [],
   setup: [],
   owner: null,
@@ -70,26 +74,28 @@ export const PRACTICE_BEDS: PracticeBedItem[] = [
   { id: 'p-bed-4', label: '2', room_label: '102', property_id: 'practice-prop-1', status: 'vacant', base_rent_paise: 850000, stay: null },
 ]
 
-export const PRACTICE_DUES = [
+const dayISO = (offset: number) => new Date(Date.now() + offset * 86400_000).toISOString().slice(0, 10)
+
+export const PRACTICE_DUES: DueRow[] = [
   {
-    stay_id: 'p-stay-1',
     resident_id: 'p-res-1',
-    resident_name: 'Arun',
+    full_name: 'Arun',
     phone: '9000000001',
     bed_label: '101-2',
-    room_label: '101',
-    outstanding_paise: 850000,
+    outstanding_paise: 870000,
+    late_fee_paise: 20000,
+    oldest_due_date: dayISO(-4),
     days_overdue: 4,
     whatsapp_url: 'https://wa.me/919000000001',
   },
   {
-    stay_id: 'p-stay-2',
     resident_id: 'p-res-2',
-    resident_name: 'Kiran',
+    full_name: 'Kiran',
     phone: '9000000002',
     bed_label: '102-1',
-    room_label: '102',
     outstanding_paise: 850000,
+    late_fee_paise: 0,
+    oldest_due_date: dayISO(0),
     days_overdue: 0,
     whatsapp_url: 'https://wa.me/919000000002',
   },
@@ -105,18 +111,78 @@ export const PRACTICE_APPROVALS = [
   },
 ]
 
-export const PRACTICE_CASH_BALANCES = [
+export const PRACTICE_CASH_BALANCES: CashBalance[] = [
   {
     user_id: 'p-user-1',
     full_name: 'Ravi',
-    balance_paise: 1250000,
+    collected_paise: 1700000,
+    spent_paise: 450000,
+    handed_over_paise: 0,
+    in_hand_paise: 1250000,
   },
+]
+
+export const PRACTICE_CASH_LEDGER: CashLedger = {
+  user_id: 'p-user-1',
+  full_name: 'Ravi',
+  in_hand_paise: 1250000,
+  entries: [
+    {
+      entry_at: '2026-12-03T10:15:00+05:30',
+      type: 'payment',
+      id: 'p-cl-1',
+      property_name: 'Practice PG',
+      description: 'Arun',
+      notes: null,
+      amount_paise: 850000,
+      voided: false,
+      balance_paise: 1250000,
+    },
+    {
+      entry_at: '2026-12-02T18:40:00+05:30',
+      type: 'expense',
+      id: 'p-cl-2',
+      property_name: 'Practice PG',
+      description: 'Groceries',
+      notes: null,
+      amount_paise: -450000,
+      voided: false,
+      balance_paise: 400000,
+    },
+    {
+      entry_at: '2026-12-02T09:05:00+05:30',
+      type: 'payment',
+      id: 'p-cl-3',
+      property_name: 'Practice PG',
+      description: 'Kiran',
+      notes: null,
+      amount_paise: 850000,
+      voided: false,
+      balance_paise: 850000,
+    },
+  ],
+}
+
+export const PRACTICE_COMPLAINTS = [
+  { id: 'p-cmp-1', category: 'water', room_label: '101', bed_label: null, title: 'No water' },
+  { id: 'p-cmp-2', category: 'wifi', room_label: '102', bed_label: null, title: 'WiFi down' },
 ]
 
 export const PRACTICE_CHECKINS = [
   {
     id: 'p-checkin-1',
     full_name: 'Suresh',
-    preferred_room: '101',
+    owner_must_approve: false,
   },
 ]
+
+export const PRACTICE_VACANT_BEDS: BedOption[] = [
+  { id: 'p-bed-1', label: '101B', status: 'vacant' },
+  { id: 'p-bed-2', label: '102A', status: 'vacant' },
+]
+
+export const PRACTICE_CHECKIN_CHARGES = {
+  rent_paise: 850000,
+  deposit_paise: 1700000,
+  maintenance_charge_paise: 50000,
+}

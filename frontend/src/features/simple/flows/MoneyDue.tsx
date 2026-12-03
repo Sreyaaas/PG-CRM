@@ -1,4 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/features/auth/AuthContext'
 import { useDuesQuery } from '@/features/dues/api'
 import { BigAmount } from '../parts/BigAmount'
 import { cn } from '@/lib/utils'
@@ -10,8 +12,15 @@ import { sayAmount } from '../voice/speak'
 import { ActionLabel } from '../parts/ActionLabel'
 import { ACTION_BTN, PAGER_BTN } from '../parts/actionButton'
 
+/**
+ * Who owes rent, one person at a time, with their name and the fixed amount. The owner reminds (WhatsApp, call);
+ * only the caretaker collects, straight from here, with nothing to type.
+ */
 export function MoneyDue() {
   const { isPractice } = useSimpleMode()
+  const { membership } = useAuth()
+  const isCaretaker = membership?.role !== 'owner'
+  const navigate = useNavigate()
   const duesQuery = useDuesQuery(null)
   const [index, setIndex] = useState(0)
 
@@ -48,8 +57,13 @@ export function MoneyDue() {
     >
       <div className="flex flex-col items-center gap-2">
         <Pic id="money-due" size="lg" />
-        <span data-testid="due-bed-label" className="sm-room-number">
-          {current.bed_label}
+        {current.bed_label && (
+          <span data-testid="due-bed-label" className="sm-room-number">
+            {current.bed_label}
+          </span>
+        )}
+        <span data-testid="due-name" className="text-center text-xl font-semibold text-ink">
+          {current.full_name}
         </span>
       </div>
 
@@ -72,6 +86,16 @@ export function MoneyDue() {
       </div>
 
       <div className="flex w-full flex-col items-center gap-3">
+        {isCaretaker && (
+          <button
+            type="button"
+            data-testid="due-collect"
+            onClick={() => navigate(`/caretaker/s/collect?resident=${current.resident_id}`)}
+            className={cn(ACTION_BTN, 'w-full !border-transparent bg-[var(--sm-ok)]')}
+          >
+            <ActionLabel pic="collect-rent" phrase="collect" tone="white" />
+          </button>
+        )}
         {dues.length > 1 && (
           <button
             type="button"

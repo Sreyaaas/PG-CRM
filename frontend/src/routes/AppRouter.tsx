@@ -44,6 +44,7 @@ import { EmptyBeds as SimpleEmptyBeds } from '@/features/simple/flows/EmptyBeds'
 import { Expense as SimpleExpense } from '@/features/simple/flows/Expense'
 import { Leaving as SimpleLeaving } from '@/features/simple/flows/Leaving'
 import { MoneyDue as SimpleMoneyDue } from '@/features/simple/flows/MoneyDue'
+import { MyCash as SimpleMyCash } from '@/features/simple/flows/MyCash'
 import { PeopleWaiting as SimplePeopleWaiting } from '@/features/simple/flows/PeopleWaiting'
 import { TakeCash as SimpleTakeCash } from '@/features/simple/flows/TakeCash'
 
@@ -74,9 +75,7 @@ export function AppRouter() {
         <Route path="s/beds" element={<SimpleEmptyBeds />} />
         <Route path="s/leaving" element={<SimpleLeaving />} />
         <Route path="s/due" element={<SimpleMoneyDue />} />
-        <Route path="s/collect" element={<SimpleCollectRent />} />
         <Route path="s/complaint" element={<SimpleComplaint />} />
-        <Route path="s/expense" element={<SimpleExpense />} />
         <Route path="s/waiting" element={<SimplePeopleWaiting />} />
         <Route path="s/approvals" element={<SimpleApprovals />} />
         <Route path="s/cash" element={<SimpleTakeCash />} />
@@ -117,6 +116,7 @@ export function AppRouter() {
         <Route path="s/complaint" element={<SimpleComplaint />} />
         <Route path="s/expense" element={<SimpleExpense />} />
         <Route path="s/waiting" element={<SimplePeopleWaiting />} />
+        <Route path="s/mycash" element={<SimpleMyCash />} />
         <Route path="beds" element={<BedBoardPage />} />
         <Route path="residents" element={<ResidentsPage />} />
         <Route path="residents/:residentId" element={<ResidentDetailPage />} />

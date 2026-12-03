@@ -48,6 +48,7 @@ const LEDGER = {
   full_name: 'Asha Rao',
   outstanding_paise: 600000,
   whatsapp_url: 'https://wa.me/919111111111?text=api-ledger-asha',
+  late_fees: [] as { invoice_id: string; invoice_no: string; days_late: number; fee_paise: number }[],
   entries: [
     {
       entry_date: '2026-10-05',
@@ -92,6 +93,10 @@ function mockApi(state: State) {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const req = input as Request
     const url = req.url
+    if (url.includes('/cancel-late-fee') && req.method === 'POST') {
+      state.generated.push({ body: await req.clone().json() })
+      return jsonResponse({ id: 'inv-1' })
+    }
     if (url.includes('/invoices/generate-due') && req.method === 'POST') {
       state.generated.push({ body: await req.clone().json() })
       return jsonResponse(state.generateResponse.body, state.generateResponse.status)
@@ -152,34 +157,17 @@ describe('Dues list', () => {
   })
 })
 
-describe('Owner generate invoices', () => {
+describe('Bills from the date', () => {
   beforeEach(() => signIn('owner'))
 
-  test('[FE-30/AC3] Generate this month\'s invoices shows the created count', async () => {
-    const state: State = {
-      dues: DUES,
-      generated: [],
-      generateResponse: { status: 200, body: { month: '2026-11', created: 7 } },
-    }
+  test('there is no Generate button: bills for this month exist once anyone opens the money screen', async () => {
+    const state: State = { dues: DUES, generated: [], generateResponse: { status: 200, body: {} } }
     mockApi(state)
     renderAt('/owner/money')
 
-    fireEvent.click(await screen.findByRole('button', { name: "Generate this month's invoices" }))
-    expect(await screen.findByText('Created 7 invoices')).toBeInTheDocument()
-    expect(state.generated).toHaveLength(1)
-    expect(state.generated[0].body).toEqual({})
-  })
-
-  test('[FE-30/AC3] a failed generate shows the API message', async () => {
-    mockApi({
-      dues: DUES,
-      generated: [],
-      generateResponse: { status: 403, body: { error: { code: 'forbidden', message: 'Owner only' } } },
-    })
-    renderAt('/owner/money')
-
-    fireEvent.click(await screen.findByRole('button', { name: "Generate this month's invoices" }))
-    await waitFor(() => expect(screen.getByText('Owner only')).toBeInTheDocument())
+    expect(await screen.findByText('Asha Rao')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Generate/ })).not.toBeInTheDocument()
+    expect(state.generated).toHaveLength(0)
   })
 })
 
@@ -200,6 +188,30 @@ describe('Resident ledger', () => {
     expect(within(rows[2]).getByText('Cash').className).toContain('line-through')
     expect(within(rows[2]).getByText('Void')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Payment', { selector: 'span.inline-flex' })).toBeInTheDocument()
+  })
+
+  test('a late fee shows on its own line and only the owner can cancel it', async () => {
+    LEDGER.late_fees = [{ invoice_id: 'inv-1', invoice_no: 'INV-0001', days_late: 3, fee_paise: 30000 }]
+    try {
+      const state: State = { dues: [], generated: [], generateResponse: { status: 200, body: {} } }
+      mockApi(state)
+      renderAt('/owner/residents/res-1/ledger')
+
+      const row = await screen.findByTestId('late-fee-row')
+      expect(row).toHaveTextContent('Late fee, 3 days')
+      expect(row).toHaveTextContent('₹300')
+      fireEvent.click(within(row).getByRole('button', { name: 'Cancel late fee' }))
+      await waitFor(() => expect(state.generated).toEqual([{ body: { reason: 'Cancelled by the owner' } }]))
+
+      cleanup()
+      signIn('caretaker')
+      mockApi(state)
+      renderAt('/caretaker/residents/res-1/ledger')
+      const ctRow = await screen.findByTestId('late-fee-row')
+      expect(within(ctRow).queryByRole('button', { name: 'Cancel late fee' })).not.toBeInTheDocument()
+    } finally {
+      LEDGER.late_fees = []
+    }
   })
 })
 

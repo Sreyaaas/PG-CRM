@@ -3,7 +3,7 @@
 from urllib.parse import unquote
 
 import pytest
-from conftest import World, api_client, as_user, raises_sqlstate, rand_utr
+from conftest import World, api_client, as_user, owe_in, raises_sqlstate, rand_utr
 
 from app.config import get_settings
 from app.security import create_access_token
@@ -64,10 +64,11 @@ def test_client_cannot_set_status_receiver_or_time(w):
     for extra in ({"status": "verified"}, {"received_by": str(w.owner)}, {"received_at": "2026-01-01T00:00:00Z"}):
         assert _pay(w, **extra).status_code == 422, extra
     with as_user(w.caretaker_a, w.org) as cur:  # even straight into the database
+        owe_in(cur, w.resident_a, 6_000_00)  # what the API attempts above already billed
         cur.execute(
             """INSERT INTO payments (org_id, property_id, resident_id, amount_paise, method, status, received_by,
                                      received_at)
-               VALUES (%s, %s, %s, 100000, 'cash', 'verified', %s, now() - interval '10 days')
+               VALUES (%s, %s, %s, 600000, 'cash', 'verified', %s, now() - interval '10 days')
                RETURNING status::text, received_by, received_at > now() - interval '1 minute' AS just_now""",
             (w.org, w.prop_a, w.resident_a, w.owner),
         )
@@ -177,7 +178,8 @@ def test_paying_another_residents_invoice_is_422(w):
     assert r.status_code == 422 and r.json()["error"]["message"] == "Invoice belongs to a different resident"
 
     mine = _invoice(w)
-    r = _pay(w, invoice_id=str(mine))
+    owed = {d["resident_id"]: d for d in client.get("/api/v1/dues", headers=w.owner_h).json()}[str(w.resident_a)]
+    r = _pay(w, invoice_id=str(mine), amount_paise=owed["outstanding_paise"])
     assert r.status_code == 201 and r.json()["invoice_id"] == str(mine)
 
 
@@ -203,12 +205,14 @@ def test_access_and_filters(w):
     assert client.get(f"/api/v1/payments/{cash['id']}", headers=w.ct_b_h).status_code == 404
 
 
-def test_payment_reduces_dues(w):
+def test_payment_clears_dues(w):
+    """Fixed-amount billing: the caretaker collects exactly what is owed, and then nothing is."""
     _invoice(w, amount_paise=8_000_00)
     before = {d["resident_id"]: d for d in client.get("/api/v1/dues", headers=w.owner_h).json()}[str(w.resident_a)]
-    _pay(w, amount_paise=3_000_00)
-    after = {d["resident_id"]: d for d in client.get("/api/v1/dues", headers=w.owner_h).json()}[str(w.resident_a)]
-    assert before["outstanding_paise"] - after["outstanding_paise"] == 3_000_00
+    assert before["outstanding_paise"] == 8_000_00
+    assert _pay(w, amount_paise=8_000_00).status_code == 201
+    after = {d["resident_id"] for d in client.get("/api/v1/dues", headers=w.owner_h).json()}
+    assert str(w.resident_a) not in after
 
 
 def test_caretaker_cannot_verify_or_edit_payments(w):

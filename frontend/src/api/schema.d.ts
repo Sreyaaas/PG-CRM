@@ -892,7 +892,8 @@ export interface paths {
         /**
          * Generate Due
          * @description Create this month's (or `month`'s) rent invoices for every open monthly stay in the buildings the caller can
-         *     access. Safe to run any number of times: a month already invoiced creates 0.
+         *     access. Safe to run any number of times: a month already invoiced creates 0. The current month is also made
+         *     automatically whenever dues, the home screen, residents or a ledger are read.
          */
         post: operations["generate_due_api_v1_invoices_generate_due_post"];
         delete?: never;
@@ -997,6 +998,27 @@ export interface paths {
          *     when; the invoice drops out of dues and the ledger balance.
          */
         post: operations["void_invoice_api_v1_invoices__invoice_id__void_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/{invoice_id}/cancel-late-fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Late Fee
+         * @description Owner only. No late fee is charged for this rent bill, now or later. Once per bill, with a reason; the
+         *     database refuses anything but a rent bill (422) and anyone but the owner (403).
+         */
+        post: operations["cancel_late_fee_api_v1_invoices__invoice_id__cancel_late_fee_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2529,9 +2551,14 @@ export interface components {
             bed_label: string | null;
             /**
              * Outstanding Paise
-             * @description Non-void invoices minus non-void payments
+             * @description What they owe now, and the only amount a payment may be: non-void invoices minus non-void payments, plus late_fee_paise
              */
             outstanding_paise: number;
+            /**
+             * Late Fee Paise
+             * @description Late fee worked out for today, not billed yet (billed when they pay)
+             */
+            late_fee_paise: number;
             /**
              * Oldest Due Date
              * Format: date
@@ -2837,7 +2864,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "rent" | "short_term" | "deposit" | "maintenance_charge" | "exit_deduction" | "other";
+            kind: "rent" | "short_term" | "deposit" | "maintenance_charge" | "exit_deduction" | "other" | "late_fee";
             /**
              * Property Id
              * Format: uuid
@@ -2936,6 +2963,29 @@ export interface components {
             maintenance_charge_paise: number;
             /** Notice Deadline Day */
             notice_deadline_day: number;
+        };
+        /** LateFeeCancel */
+        LateFeeCancel: {
+            /** Reason */
+            reason: string;
+        };
+        /** LateFeeDue */
+        LateFeeDue: {
+            /**
+             * Invoice Id
+             * Format: uuid
+             * @description The rent bill that is late
+             */
+            invoice_id: string;
+            /** Invoice No */
+            invoice_no: string;
+            /** Days Late */
+            days_late: number;
+            /**
+             * Fee Paise
+             * @description Worked out for today from the building's late-fee setting
+             */
+            fee_paise: number;
         };
         /** LedgerEntry */
         LedgerEntry: {
@@ -3216,6 +3266,11 @@ export interface components {
             reviewed_at: string | null;
             /** Review Note */
             review_note: string | null;
+            /**
+             * Owner Must Approve
+             * @description The building's checkin_needs_owner: caretakers can't approve
+             */
+            owner_must_approve: boolean;
             suggested: components["schemas"]["OnboardingSuggested"];
         };
         /** OnboardingRequestSummary */
@@ -3243,6 +3298,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Owner Must Approve
+             * @description The building's checkin_needs_owner: caretakers can't approve
+             */
+            owner_must_approve: boolean;
         };
         /**
          * OnboardingSubmit
@@ -3537,7 +3597,7 @@ export interface components {
             invoice_id?: string | null;
             /**
              * Amount Paise
-             * @description Amount in paise (₹1 = 100)
+             * @description Exactly what the resident owes (outstanding_paise on GET /dues), late fee included. Any other amount is refused (422): every charge is fixed at check-in, so nobody types an amount
              */
             amount_paise: number;
             /**
@@ -3601,6 +3661,20 @@ export interface components {
             maintenance_charge_paise: number;
             /** Notice Deadline Day */
             notice_deadline_day: number;
+            /**
+             * Late Fee Mode
+             * @enum {string}
+             */
+            late_fee_mode: "off" | "per_day" | "once";
+            /**
+             * Late Fee Paise
+             * @description Amount in paise (₹1 = 100)
+             */
+            late_fee_paise: number;
+            /** Late Fee Cap Paise */
+            late_fee_cap_paise: number | null;
+            /** Checkin Needs Owner */
+            checkin_needs_owner: boolean;
             /** Is Active */
             is_active: boolean;
             /**
@@ -3670,6 +3744,27 @@ export interface components {
              * @description Notice on/before this day makes the current month the last one. Default 5
              */
             notice_deadline_day?: number;
+            /**
+             * Late Fee Mode
+             * @description off (default), per_day: late_fee_paise for each day after the due day, once: late_fee_paise once
+             * @enum {string}
+             */
+            late_fee_mode?: "off" | "per_day" | "once";
+            /**
+             * Late Fee Paise
+             * @description The late fee: per day or once, by late_fee_mode. Default 0
+             */
+            late_fee_paise?: number;
+            /**
+             * Late Fee Cap Paise
+             * @description per_day only: the most it can add up to. Null = no maximum
+             */
+            late_fee_cap_paise?: number | null;
+            /**
+             * Checkin Needs Owner
+             * @description true: only the owner can approve new tenants here (caretakers can still reject). Default false
+             */
+            checkin_needs_owner?: boolean;
             /** Name */
             name: string;
         };
@@ -3720,6 +3815,27 @@ export interface components {
              * @description Notice on/before this day makes the current month the last one. Default 5
              */
             notice_deadline_day?: number;
+            /**
+             * Late Fee Mode
+             * @description off (default), per_day: late_fee_paise for each day after the due day, once: late_fee_paise once
+             * @enum {string}
+             */
+            late_fee_mode?: "off" | "per_day" | "once";
+            /**
+             * Late Fee Paise
+             * @description The late fee: per day or once, by late_fee_mode. Default 0
+             */
+            late_fee_paise?: number;
+            /**
+             * Late Fee Cap Paise
+             * @description per_day only: the most it can add up to. Null = no maximum
+             */
+            late_fee_cap_paise?: number | null;
+            /**
+             * Checkin Needs Owner
+             * @description true: only the owner can approve new tenants here (caretakers can still reject). Default false
+             */
+            checkin_needs_owner?: boolean;
             /** Name */
             name?: string;
         };
@@ -3779,7 +3895,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "rent" | "short_term" | "deposit" | "maintenance_charge" | "exit_deduction" | "other";
+            kind: "rent" | "short_term" | "deposit" | "maintenance_charge" | "exit_deduction" | "other" | "late_fee";
             /** Amount Paise */
             amount_paise: number;
             /**
@@ -4025,8 +4141,16 @@ export interface components {
             resident_id: string;
             /** Full Name */
             full_name: string;
-            /** Outstanding Paise */
+            /**
+             * Outstanding Paise
+             * @description The balance plus the late fees below: what a payment must be
+             */
             outstanding_paise: number;
+            /**
+             * Late Fees
+             * @description Late fees for today, not billed yet (billed when they pay)
+             */
+            late_fees: components["schemas"]["LateFeeDue"][];
             /**
              * Entries
              * @description Oldest first
@@ -8674,6 +8798,87 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["VoidRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Invoice"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    cancel_late_fee_api_v1_invoices__invoice_id__cancel_late_fee_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Organization the request acts on */
+                "x-org-id": string;
+            };
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LateFeeCancel"];
             };
         };
         responses: {

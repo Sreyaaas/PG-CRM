@@ -55,6 +55,11 @@ A multi-tenant operating system for PG (paying guest) owners in Bengaluru.
 | Leaving early / late | Leaving before the last day: no refund for unused days. Still there after it: billing continues and the owner dashboard flags them |
 | Exit deduction | Separate painting/maintenance deduction from the deposit at move-out, accepted by the resident on Day 1 |
 | Short stays | Daily rate × nights, charged at check-in |
+| Monthly bills | Made from the date, never by a button or a scheduled job: the first time anyone opens a money screen in a month (dues, home, residents, a ledger), that month's rent bills are made for everyone staying. Each bill exists from the 1st and is due on the due day |
+| Payments are fixed | Rent, deposit and maintenance are fixed at check-in, so nobody types an amount. A caretaker always collects **everything the resident owes**, late fee included; the database refuses any other amount. Only the owner may record a different amount (for example a UPI transfer that was a rupee off) |
+| Late fee | Set by the owner per building: off (default), ₹ per day, or ₹ once, with an optional maximum. Worked out from the date, from the day after the due day, on rent bills only. Billed as its own bill when the resident pays, so it stops growing then. Nobody can type a late fee in, and only the owner can cancel one |
+| Who approves new tenants | Owner setting per building. "Only I approve new tenants": a caretaker can't approve (the database refuses it) but can still reject |
+| Owner and caretaker jobs | The caretaker collects money, logs expenses, checks people in and fixes complaints. The owner watches and decides: rent due (WhatsApp / call), approvals, taking cash from the caretaker. The caretaker can't mark cash as handed over; the owner records it |
 
 Pro-rata formula: `round_to_rupee(monthly_rent × days_stayed ÷ days_in_month)`, integer math.
 Example: ₹10,500, check-in 18 Nov → 13 of 30 days → ₹4,550.

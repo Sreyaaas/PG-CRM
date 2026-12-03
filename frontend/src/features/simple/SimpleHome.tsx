@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, Users } from 'lucide-react'
+import { Users } from 'lucide-react'
 import { formatINR } from '@/lib/money'
 import { usePendingApprovalsCount } from '@/features/approvals/useDiscountRequests'
 import { useAuth } from '@/features/auth/AuthContext'
 import { isHomeReport, useHomeQuery } from '@/features/home/api'
 import { BigTile } from './parts/BigTile'
+import { Pic } from './pics/Pic'
 import type { PicId } from './pics/pictures'
 import { PRACTICE_APPROVALS, PRACTICE_HOME } from './practice/practiceData'
 import { useSimpleMode } from './simpleMode'
@@ -34,6 +35,7 @@ export function SimpleHome() {
   const [page, setPage] = useState(0)
 
   const role = membership?.role ?? 'caretaker'
+  const lang = prefs.lang ?? 'en'
   const base = role === 'owner' ? '/owner' : '/caretaker'
 
   const homeQuery = useHomeQuery()
@@ -107,15 +109,51 @@ export function SimpleHome() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [Boolean(home)])
 
+  // The owner watches and decides; the caretaker does the work. So the owner has no Collect or Expense (money
+  // reaches the owner through the caretaker) and the caretaker has My cash instead of Take cash.
+  const dueTile: HomeTileDef = {
+    id: 'due',
+    pic: 'money-due',
+    phraseKey: 'money-due',
+    to: `${base}/s/due`,
+    count: home?.dues_count,
+    badgeTone: 'red',
+  }
+  const waitingTile: HomeTileDef = {
+    id: 'waiting',
+    pic: 'person-arriving',
+    phraseKey: 'person-arriving',
+    to: `${base}/s/waiting`,
+    count: home?.pending_checkins,
+    badgeTone: 'booked',
+  }
+  const complaintTile: HomeTileDef = {
+    id: 'complaint',
+    pic: 'complaint',
+    phraseKey: 'complaint',
+    to: `${base}/s/complaint`,
+    count: home?.open_complaints,
+    badgeTone: 'orange',
+  }
+  const bedsTile: HomeTileDef = {
+    id: 'beds',
+    pic: 'bed-empty',
+    phraseKey: 'bed-empty',
+    to: `${base}/s/beds`,
+    count: home?.beds.vacant,
+    badgeTone: 'green',
+  }
+  const leavingTile: HomeTileDef = {
+    id: 'leaving',
+    pic: 'bed-leaving',
+    phraseKey: 'bed-leaving',
+    to: `${base}/s/leaving`,
+    count: home?.beds.on_notice,
+    badgeTone: 'orange',
+  }
+
   const ownerTiles: HomeTileDef[] = [
-    {
-      id: 'due',
-      pic: 'money-due',
-      phraseKey: 'money-due',
-      to: `${base}/s/due`,
-      count: home?.dues_count,
-      badgeTone: 'red',
-    },
+    dueTile,
     {
       id: 'approvals',
       pic: 'discount',
@@ -130,50 +168,10 @@ export function SimpleHome() {
       phraseKey: 'cash-handover',
       to: `${base}/s/cash`,
     },
-    {
-      id: 'beds',
-      pic: 'bed-empty',
-      phraseKey: 'bed-empty',
-      to: `${base}/s/beds`,
-      count: home?.beds.vacant,
-      badgeTone: 'green',
-    },
-    {
-      id: 'leaving',
-      pic: 'bed-leaving',
-      phraseKey: 'bed-leaving',
-      to: `${base}/s/leaving`,
-      count: home?.beds.on_notice,
-      badgeTone: 'orange',
-    },
-    {
-      id: 'complaint',
-      pic: 'complaint',
-      phraseKey: 'complaint',
-      to: `${base}/s/complaint`,
-      count: home?.open_complaints,
-      badgeTone: 'orange',
-    },
-    {
-      id: 'waiting',
-      pic: 'person-arriving',
-      phraseKey: 'person-arriving',
-      to: `${base}/s/waiting`,
-      count: home?.pending_checkins,
-      badgeTone: 'booked',
-    },
-    {
-      id: 'collect',
-      pic: 'collect-rent',
-      phraseKey: 'collect-rent',
-      to: `${base}/s/collect`,
-    },
-    {
-      id: 'expense',
-      pic: 'expense',
-      phraseKey: 'expense',
-      to: `${base}/s/expense`,
-    },
+    waitingTile,
+    bedsTile,
+    leavingTile,
+    complaintTile,
   ]
 
   const caretakerTiles: HomeTileDef[] = [
@@ -183,52 +181,23 @@ export function SimpleHome() {
       phraseKey: 'collect-rent',
       to: `${base}/s/collect`,
     },
+    dueTile,
     {
-      id: 'due',
-      pic: 'money-due',
-      phraseKey: 'money-due',
-      to: `${base}/s/due`,
-      count: home?.dues_count,
-      badgeTone: 'red',
+      id: 'mycash',
+      pic: 'my-cash',
+      phraseKey: 'my-cash',
+      to: `${base}/s/mycash`,
     },
-    {
-      id: 'beds',
-      pic: 'bed-empty',
-      phraseKey: 'bed-empty',
-      to: `${base}/s/beds`,
-      count: home?.beds.vacant,
-      badgeTone: 'green',
-    },
-    {
-      id: 'leaving',
-      pic: 'bed-leaving',
-      phraseKey: 'bed-leaving',
-      to: `${base}/s/leaving`,
-      count: home?.beds.on_notice,
-      badgeTone: 'orange',
-    },
-    {
-      id: 'complaint',
-      pic: 'complaint',
-      phraseKey: 'complaint',
-      to: `${base}/s/complaint`,
-      count: home?.open_complaints,
-      badgeTone: 'orange',
-    },
+    waitingTile,
+    complaintTile,
     {
       id: 'expense',
       pic: 'expense',
       phraseKey: 'expense',
       to: `${base}/s/expense`,
     },
-    {
-      id: 'waiting',
-      pic: 'person-arriving',
-      phraseKey: 'person-arriving',
-      to: `${base}/s/waiting`,
-      count: home?.pending_checkins,
-      badgeTone: 'booked',
-    },
+    bedsTile,
+    leavingTile,
   ]
 
   const tiles = role === 'owner' ? ownerTiles : caretakerTiles
@@ -236,7 +205,6 @@ export function SimpleHome() {
   const pageSize = 9
   const totalPages = Math.ceil(tiles.length / pageSize)
   const visible = tiles.slice(page * pageSize, page * pageSize + pageSize)
-  const lang = prefs.lang ?? 'en'
 
   return (
     // On a short phone with long words (two-line Tamil labels on a 360 x 640 screen) the page scrolls a little
@@ -245,33 +213,43 @@ export function SimpleHome() {
       data-testid="simple-home"
       className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 pb-1"
     >
-      {/* Rent still to collect, like the summary card on the normal home screen */}
+      {/* Owner: rent still to collect. Caretaker: the cash in their hand, which the owner takes. */}
       {home && (
         <button
           type="button"
           data-testid="simple-money-card"
           onClick={() => {
-            void speak('money-due')
-            navigate(`${base}/s/due`)
+            void speak(role === 'owner' ? 'money-due' : 'my-cash')
+            navigate(role === 'owner' ? `${base}/s/due` : `${base}/s/mycash`)
           }}
           className="sm-press flex shrink-0 items-center justify-between gap-3 rounded-card border-[color-mix(in_oklab,var(--brand)_35%,var(--line))] bg-[color-mix(in_oklab,var(--brand)_7%,var(--surface))] px-4 py-3.5 text-left"
         >
           <span className="flex min-w-0 flex-col">
             <span className="text-[14px] font-semibold text-muted">
-              {getPhraseText('money-due', lang)}
+              {getPhraseText(role === 'owner' ? 'money-due' : 'my-cash', lang)}
             </span>
             <span className="sm-tabular text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink">
-              {formatINR(home.dues_paise)}
+              {formatINR(
+                role === 'owner' ? home.dues_paise : home.cash_in_hand_paise,
+              )}
             </span>
-            <span className="flex items-center gap-1.5 text-[14px] font-semibold text-muted">
-              <Users className="size-4" aria-hidden="true" />
-              <span className="sm-tabular">{home.dues_count}</span>
+            {role === 'owner' && (
+              <span className="flex items-center gap-1.5 text-[14px] font-semibold text-muted">
+                <Users className="size-4" aria-hidden="true" />
+                <span className="sm-tabular">{home.dues_count}</span>
+              </span>
+            )}
+          </span>
+          {/* Who is using the phone: the owner and the caretaker see different jobs. */}
+          <span
+            data-testid="simple-role-badge"
+            className="flex shrink-0 flex-col items-center gap-1"
+          >
+            <Pic id={role === 'owner' ? 'owner' : 'caretaker'} size="md" />
+            <span className="text-[13px] font-semibold text-muted">
+              {getPhraseText(role === 'owner' ? 'owner' : 'caretaker', lang)}
             </span>
           </span>
-          <ChevronRight
-            className="size-6 shrink-0 text-muted"
-            aria-hidden="true"
-          />
         </button>
       )}
 

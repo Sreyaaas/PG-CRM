@@ -78,6 +78,19 @@ export type PhraseKey =
   | 'next'
   | 'save'
   | 'exit-short'
+  | 'my-cash'
+  | 'give-owner'
+  | 'fixed'
+  | 'new-complaint'
+  | 'check-in'
+  | 'owner-approves'
+  | 'late-fee'
+  | 'paid-amount'
+  | 'collect'
+  | 'rent'
+  | 'deposit'
+  | 'maintenance'
+  | 'take-all'
 
 type LangMap = Record<Lang, string>
 
@@ -170,6 +183,25 @@ export const PHRASES: Record<PhraseKey, LangMap> = {
   next: { kn: 'ಮುಂದೆ', hi: 'आगे', ta: 'அடுத்து', te: 'తరువాత', en: 'Next' },
   save: { kn: 'ಉಳಿಸಿ', hi: 'सेव करें', ta: 'சேமி', te: 'సేవ్ చేయండి', en: 'Save' },
   'exit-short': { kn: 'ಹೊರಗೆ', hi: 'बाहर', ta: 'வெளியேறு', te: 'బయటకు', en: 'Exit' },
+  'my-cash': { kn: 'ನನ್ನ ಕ್ಯಾಶ್', hi: 'मेरा कैश', ta: 'என் பணம்', te: 'నా క్యాష్', en: 'My cash' },
+  'give-owner': { kn: 'ಮಾಲೀಕರಿಗೆ ಕೊಡಿ', hi: 'मालिक को दें', ta: 'உரிமையாளரிடம் கொடுங்கள்', te: 'యజమానికి ఇవ్వండి', en: 'Give to the owner' },
+  fixed: { kn: 'ಸರಿ ಆಯಿತು', hi: 'ठीक हो गया', ta: 'சரி ஆனது', te: 'సరి అయింది', en: 'Fixed' },
+  'new-complaint': { kn: 'ಹೊಸ ದೂರು', hi: 'नई शिकायत', ta: 'புதிய புகார்', te: 'కొత్త ఫిర్యాదు', en: 'New complaint' },
+  'check-in': { kn: 'ಸೇರಿಸಿ', hi: 'चेक-इन करें', ta: 'சேர்க்கவும்', te: 'చేర్చండి', en: 'Check in' },
+  'owner-approves': {
+    kn: 'ಮಾಲೀಕರು ಒಪ್ಪಿಗೆ ಕೊಡುತ್ತಾರೆ',
+    hi: 'मालिक मंज़ूरी देंगे',
+    ta: 'உரிமையாளர் அனுமதிப்பார்',
+    te: 'యజమాని ఆమోదిస్తారు',
+    en: 'The owner will approve',
+  },
+  'late-fee': { kn: 'ತಡ ಶುಲ್ಕ', hi: 'लेट फीस', ta: 'தாமதக் கட்டணம்', te: 'ఆలస్య రుసుము', en: 'Late fee' },
+  'paid-amount': { kn: '{amount} ಬಂತು', hi: '{amount} मिल गया', ta: '{amount} வந்தது', te: '{amount} వచ్చింది', en: '{amount} paid' },
+  collect: { kn: 'ಪಡೆಯಿರಿ', hi: 'पैसे लें', ta: 'பெறுங்கள்', te: 'తీసుకోండి', en: 'Collect' },
+  rent: { kn: 'ಬಾಡಿಗೆ', hi: 'किराया', ta: 'வாடகை', te: 'అద్దె', en: 'Rent' },
+  deposit: { kn: 'ಡೆಪಾಸಿಟ್', hi: 'डिपॉज़िट', ta: 'வைப்புத் தொகை', te: 'డిపాజిట్', en: 'Deposit' },
+  maintenance: { kn: 'ಮೇಂಟೆನೆನ್ಸ್', hi: 'मेंटेनेंस', ta: 'பராமரிப்பு', te: 'మెయింటెనెన్స్', en: 'Maintenance' },
+  'take-all': { kn: '{amount} ತಗೊಳ್ಳಿ', hi: '{amount} लें', ta: '{amount} பெறுங்கள்', te: '{amount} తీసుకోండి', en: 'Take {amount}' },
 }
 
 export function getPhraseText(key: PhraseKey, lang: Lang, vars?: Record<string, string | number>): string {

@@ -32,8 +32,9 @@ const DUES = [
 const LEDGER = {
   resident_id: 'res-1',
   full_name: 'Asha Rao',
-  outstanding_paise: 1250050,
+  outstanding_paise: 1270050,
   whatsapp_url: null,
+  late_fees: [{ invoice_id: 'inv-1', invoice_no: 'INV-0001', days_late: 4, fee_paise: 20000 }],
   entries: [
     {
       entry_date: '2026-11-05',
@@ -115,9 +116,12 @@ function renderDues() {
   )
 }
 
+/** Opens the sheet and waits for the resident's ledger: the amount owed comes from it, never from typing. */
 async function openSheet() {
   fireEvent.click(await screen.findByRole('button', { name: 'Log payment for Asha Rao' }))
-  return screen.findByRole('dialog', { name: 'Log payment' })
+  const dialog = await screen.findByRole('dialog', { name: 'Log payment' })
+  await waitFor(() => expect(screen.getByTestId('pay-owed').textContent).toContain('12,700.50'))
+  return dialog
 }
 
 function submitBtn() {
@@ -145,7 +149,12 @@ describe('Log payment sheet', () => {
     renderDues()
 
     const dialog = await openSheet()
-    expect(dialog.querySelector<HTMLInputElement>('#pay-amount')!.value).toBe('12500.50')
+    // Nothing to type: the sheet shows each unpaid bill (late fee included) and collects the whole amount owed.
+    expect(dialog.querySelector('#pay-amount')).toBeNull()
+    const owed = await screen.findByTestId('pay-owed')
+    expect(owed.textContent).toContain('Rent for Nov 2026')
+    expect(owed.textContent).toContain('Late fee, 4 days')
+    expect(owed.textContent).toContain('12,700.50')
     expect(screen.queryByText(/verified/i)).not.toBeInTheDocument()
     fireEvent.click(submitBtn())
 
@@ -158,7 +167,7 @@ describe('Log payment sheet', () => {
     expect(posts).toHaveLength(1)
     expect(posts[0].body).toMatchObject({
       resident_id: 'res-1',
-      amount_paise: 1250050,
+      amount_paise: 1270050,
       method: 'cash',
       utr_number: null,
       invoice_id: null,

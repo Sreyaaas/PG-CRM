@@ -52,11 +52,12 @@ def list_requests(
     """Requests in the buildings the caller can access (RLS), newest first. `?status=pending` for the queue."""
     with ctx.tx() as cur:
         cur.execute(
-            """SELECT id, full_name, phone, occupation, employer_or_college, is_foreign_national, created_at
-                 FROM onboarding_requests
-                WHERE (%(status)s::onboarding_status IS NULL OR status = %(status)s::onboarding_status)
-                  AND (%(property_id)s::uuid IS NULL OR property_id = %(property_id)s::uuid)
-                ORDER BY created_at DESC""",
+            """SELECT o.id, o.full_name, o.phone, o.occupation, o.employer_or_college, o.is_foreign_national,
+                      o.created_at, p.checkin_needs_owner AS owner_must_approve
+                 FROM onboarding_requests o JOIN properties p ON p.id = o.property_id
+                WHERE (%(status)s::onboarding_status IS NULL OR o.status = %(status)s::onboarding_status)
+                  AND (%(property_id)s::uuid IS NULL OR o.property_id = %(property_id)s::uuid)
+                ORDER BY o.created_at DESC""",
             {"status": status, "property_id": property_id},
         )
         return [OnboardingRequestSummary(**r) for r in cur.fetchall()]
@@ -73,7 +74,8 @@ def _detail(
                   o.id_doc_type::text AS id_doc_type, o.id_doc_number, o.id_doc_path, o.selfie_path,
                   o.is_foreign_national, o.passport_number, o.visa_number, o.visa_expiry, o.accepted_rules,
                   o.accepted_exit_deduction_paise, o.accepted_at, o.created_at, o.reviewed_by, o.reviewed_at,
-                  o.review_note, p.security_deposit_paise, p.maintenance_charge_paise, p.short_term_daily_rate_paise
+                  o.review_note, p.checkin_needs_owner AS owner_must_approve, p.security_deposit_paise,
+                  p.maintenance_charge_paise, p.short_term_daily_rate_paise
              FROM onboarding_requests o JOIN properties p ON p.id = o.property_id
             WHERE o.id = %s""",
         (request_id,),

@@ -112,6 +112,9 @@ def _optional(**kwargs):
     return Field(default=None, json_schema_extra=_no_default_in_schema, **kwargs)
 
 
+LateFeeMode = Literal["off", "per_day", "once"]
+
+
 class _PropertyFields(BaseModel):
     """Owner-writable property fields. Each maps 1:1 to a column of `properties`."""
 
@@ -131,6 +134,16 @@ class _PropertyFields(BaseModel):
     notice_deadline_day: DayOfMonth = _optional(
         description="Notice on/before this day makes the current month the last one. Default 5"
     )
+    late_fee_mode: LateFeeMode = _optional(
+        description="off (default), per_day: late_fee_paise for each day after the due day, once: late_fee_paise once"
+    )
+    late_fee_paise: Paise = _optional(description="The late fee: per day or once, by late_fee_mode. Default 0")
+    late_fee_cap_paise: DailyRate | None = Field(
+        default=None, description="per_day only: the most it can add up to. Null = no maximum"
+    )
+    checkin_needs_owner: bool = _optional(
+        description="true: only the owner can approve new tenants here (caretakers can still reject). Default false"
+    )
 
     @model_validator(mode="after")
     def _not_null(self):
@@ -147,6 +160,9 @@ _NOT_NULL = (
     "security_deposit_paise",
     "maintenance_charge_paise",
     "notice_deadline_day",
+    "late_fee_mode",
+    "late_fee_paise",
+    "checkin_needs_owner",
 )
 
 
@@ -178,6 +194,10 @@ class Property(BaseModel):
     security_deposit_paise: Paise
     maintenance_charge_paise: Paise
     notice_deadline_day: int
+    late_fee_mode: LateFeeMode
+    late_fee_paise: Paise
+    late_fee_cap_paise: Paise | None
+    checkin_needs_owner: bool
     is_active: bool
     created_at: datetime
     updated_at: datetime
@@ -579,6 +599,7 @@ class OnboardingRequestSummary(BaseModel):
     employer_or_college: str | None
     is_foreign_national: bool
     created_at: datetime
+    owner_must_approve: bool = Field(description="The building's checkin_needs_owner: caretakers can't approve")
 
 
 class OnboardingSuggested(BaseModel):
@@ -629,6 +650,7 @@ class OnboardingRequestDetail(BaseModel):
     reviewed_by: UUID | None
     reviewed_at: datetime | None
     review_note: str | None
+    owner_must_approve: bool = Field(description="The building's checkin_needs_owner: caretakers can't approve")
     suggested: OnboardingSuggested
 
 
@@ -969,7 +991,7 @@ class ResidentProfileUpdate(BaseModel):
         return self
 
 
-InvoiceKind = Literal["rent", "short_term", "deposit", "maintenance_charge", "exit_deduction", "other"]
+InvoiceKind = Literal["rent", "short_term", "deposit", "maintenance_charge", "exit_deduction", "other", "late_fee"]
 Month = Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")]
 
 
@@ -1031,7 +1053,11 @@ class DueRow(BaseModel):
     full_name: str
     phone: str
     bed_label: str | None = Field(description="Current bed; null after move-out")
-    outstanding_paise: int = Field(description="Non-void invoices minus non-void payments")
+    outstanding_paise: int = Field(
+        description="What they owe now, and the only amount a payment may be: non-void invoices minus non-void "
+        "payments, plus late_fee_paise"
+    )
+    late_fee_paise: int = Field(description="Late fee worked out for today, not billed yet (billed when they pay)")
     oldest_due_date: date = Field(description="Due date of the oldest invoice not yet covered by payments")
     days_overdue: int = Field(description="max(0, today (IST) - oldest_due_date). 0 on the due day itself")
     whatsapp_url: str = Field(
@@ -1050,10 +1076,24 @@ class LedgerEntry(BaseModel):
     balance_paise: int = Field(description="Running balance after this entry")
 
 
+class LateFeeDue(BaseModel):
+    invoice_id: UUID = Field(description="The rent bill that is late")
+    invoice_no: str
+    days_late: int
+    fee_paise: int = Field(description="Worked out for today from the building's late-fee setting")
+
+
+class LateFeeCancel(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    reason: Annotated[str, StringConstraints(min_length=3, max_length=200, strip_whitespace=True)]
+
+
 class ResidentLedger(BaseModel):
     resident_id: UUID
     full_name: str
-    outstanding_paise: int
+    outstanding_paise: int = Field(description="The balance plus the late fees below: what a payment must be")
+    late_fees: list[LateFeeDue] = Field(description="Late fees for today, not billed yet (billed when they pay)")
     entries: list[LedgerEntry] = Field(description="Oldest first")
     whatsapp_url: str | None = Field(description="wa.me rent reminder, as on GET /dues; null when nothing is owed")
 
@@ -1069,7 +1109,10 @@ class PaymentCreate(BaseModel):
 
     resident_id: UUID
     invoice_id: UUID | None = Field(default=None, description="Optional: dues are per resident, not per invoice")
-    amount_paise: Rent
+    amount_paise: Rent = Field(
+        description="Exactly what the resident owes (outstanding_paise on GET /dues), late fee included. Any other "
+        "amount is refused (422): every charge is fixed at check-in, so nobody types an amount"
+    )
     method: PaymentMethod
     utr_number: str | None = Field(
         default=None,

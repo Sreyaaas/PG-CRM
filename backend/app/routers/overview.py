@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query
 
 from app.deps import Org
-from app.routers.invoices import _DUES
+from app.routers.invoices import _DUES, ensure_month_bills
 from app.schemas import HomeBeds, HomeReport, ResidentListRow, ResidentListStatus, SetupStep
 
 router = APIRouter(tags=["overview"])
@@ -22,7 +22,7 @@ _RESIDENTS = """
   SELECT r.id, r.full_name, r.phone, r.property_id, p.name AS property_name,
          s.id AS stay_id, s.status::text AS stay_status, s.stay_type::text AS stay_type,
          rm.label AS room_label, b.label AS bed_label, s.rent_paise, s.check_in_date, s.expected_vacate_date,
-         greatest(coalesce(inv.t, 0) - coalesce(paid.t, 0), 0) AS outstanding_paise
+         (greatest(coalesce(inv.t, 0) - coalesce(paid.t, 0), 0) + app.late_fee_total(r.id))::bigint AS outstanding_paise
     FROM residents r
     JOIN properties p ON p.id = r.property_id
     LEFT JOIN LATERAL (SELECT * FROM stays st WHERE st.resident_id = r.id AND st.status <> 'vacated'
@@ -85,6 +85,7 @@ def list_residents(
 ) -> list[ResidentListRow]:
     """Residents with their current bed and what they owe, sorted by building, room and bed."""
     with ctx.tx() as cur:
+        ensure_month_bills(cur)
         cur.execute(_RESIDENTS, {"property_id": property_id, "status": status, "limit": limit, **_search_params(q)})
         return [ResidentListRow(**r) for r in cur.fetchall()]
 
@@ -122,6 +123,7 @@ def home(ctx: Org) -> HomeReport:
     """Owner or caretaker. The figures on the home screen, scoped to the caller's buildings, plus the owner's
     first-run checklist."""
     with ctx.tx() as cur:
+        ensure_month_bills(cur)
         cur.execute(_HOME, {"property_id": None, "resident_id": None})
         r = cur.fetchone()
     setup = None

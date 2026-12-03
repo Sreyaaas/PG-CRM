@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
-from conftest import World, api_client, as_user
+from conftest import World, api_client, as_user, owe, owe_in
 
 from app import idempotency, storage
 from app.routers import payments as payments_router
@@ -159,9 +159,10 @@ def test_body_hash_is_canonical(w):
 def test_concurrent_requests_with_the_same_key_record_one_payment(w):
     key, n = uuid.uuid4(), 6
     barrier, results = threading.Barrier(n), [None] * n
+    owe(w.resident_a, _payment_body(w)["amount_paise"])  # bill once, before the taps race
 
     def tap(i):
-        c = api_client()
+        c = api_client(bill_first=False)
         barrier.wait()
         results[i] = c.post("/api/v1/payments", json=_payment_body(w), headers=_h(w.caretaker_a, w.org, key))
 
@@ -192,6 +193,7 @@ def test_a_retry_waits_for_the_first_request_to_commit(w):
         t.start()
         time.sleep(1.0)
         assert t.is_alive(), "the retry should be waiting for the first request"
+        owe_in(cur, w.resident_a, body.amount_paise)
         cur.execute(
             """INSERT INTO payments (org_id, property_id, resident_id, amount_paise, method)
                VALUES (%s, %s, %s, %s, 'cash') RETURNING id""",

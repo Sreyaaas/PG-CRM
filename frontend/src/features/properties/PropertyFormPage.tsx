@@ -1,13 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
+import { useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ApiError, apiClient } from '@/api/client'
 import { useToast } from '@/components/Toast'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
-import { Input, MoneyInput, Textarea } from '@/components/ui/input'
+import { Input, MoneyInput, Select, Textarea } from '@/components/ui/input'
 import { LoadingRows, Notice, PageHeader } from '@/components/ui/misc'
 import { useOrgId, usePropertyQuery, type Property } from './api'
 import {
@@ -54,11 +54,13 @@ function PropertyForm({ property }: { property?: Property }) {
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<PropertyFormValues>({
     resolver: zodResolver(propertySchema),
     defaultValues: property ? propertyToFormValues(property) : DEFAULT_FORM_VALUES,
   })
+  const lateMode = useWatch({ control, name: 'late_fee_mode' })
 
   const saveMutation = useMutation({
     mutationFn: async (values: PropertyFormValues) => {
@@ -157,6 +159,57 @@ function PropertyForm({ property }: { property?: Property }) {
         </MoreSection>
 
         <MoreSection
+          title="Late fee and new tenants"
+          summary="Late fee after the due day, who approves new tenants"
+          open={Boolean(property) || hasError(errors, LATE_FIELDS)}
+        >
+          <Field
+            id="p-late-mode"
+            label="Late fee"
+            hint="Added from the day after the due day until the rent is paid. Only you can cancel one"
+          >
+            <Select id="p-late-mode" {...register('late_fee_mode')}>
+              <option value="off">No late fee</option>
+              <option value="per_day">A fixed amount for each day late</option>
+              <option value="once">A fixed amount, once</option>
+            </Select>
+          </Field>
+          {lateMode !== 'off' && (
+            <Field
+              id="p-late-fee"
+              label={lateMode === 'per_day' ? 'Late fee per day' : 'Late fee'}
+              error={errors.late_fee?.message}
+            >
+              <TextInput id="p-late-fee" money reg={register('late_fee')} placeholder="100" />
+            </Field>
+          )}
+          {lateMode === 'per_day' && (
+            <Field
+              id="p-late-cap"
+              label="Most the late fee can add up to"
+              hint="Leave empty for no limit"
+              error={errors.late_fee_cap?.message}
+            >
+              <TextInput id="p-late-cap" money reg={register('late_fee_cap')} placeholder="No limit" />
+            </Field>
+          )}
+          <label htmlFor="p-checkin-owner" className="flex items-start gap-3 text-[14px] text-ink">
+            <input
+              id="p-checkin-owner"
+              type="checkbox"
+              className="mt-0.5 size-5 shrink-0 accent-[var(--brand)]"
+              {...register('checkin_needs_owner')}
+            />
+            <span className="flex flex-col gap-0.5">
+              <span className="font-medium">Only I approve new tenants</span>
+              <span className="text-[13px] text-muted">
+                Caretakers can see new requests but can't check anyone in until you approve
+              </span>
+            </span>
+          </label>
+        </MoreSection>
+
+        <MoreSection
           title="Payment fallback and house rules"
           summary="Backup UPI ID, bank details, rules residents see"
           open={Boolean(property) || hasError(errors, OTHER_FIELDS)}
@@ -197,6 +250,7 @@ const BILLING_FIELDS = [
   'short_term_daily_rate',
 ] as const
 const OTHER_FIELDS = ['fallback_upi_id', 'bank_details', 'house_rules'] as const
+const LATE_FIELDS = ['late_fee', 'late_fee_cap'] as const
 
 function hasError(errors: Record<string, unknown>, fields: readonly string[]): boolean {
   return fields.some((f) => Boolean(errors[f]))

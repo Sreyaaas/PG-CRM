@@ -8,7 +8,7 @@ phone numbers, so tests never interfere and no DB reset is needed.
 import os
 import random
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -35,14 +35,80 @@ def rand_ip() -> str:
     return "10." + ".".join(str(random.randint(0, 255)) for _ in range(3))
 
 
-def api_client():
+def owe(resident_id, amount_paise: int) -> None:
+    """Make the resident owe at least `amount_paise`, by adding an owner one-off charge for what is missing.
+
+    A caretaker's payment must be exactly what the resident owes (fixed-amount billing). Tests written before that
+    rule log payments of any size for residents who owe nothing; this sets up the bill such a payment settles."""
+    with psycopg.connect(os.environ["PGCRM_DATABASE_URL"], autocommit=True, row_factory=dict_row) as c:
+        row = c.execute(
+            """SELECT r.org_id, r.property_id, m.user_id AS owner,
+                      (SELECT coalesce(sum(amount_paise), 0) FROM invoices
+                        WHERE resident_id = r.id AND voided_at IS NULL)
+                    - (SELECT coalesce(sum(amount_paise), 0) FROM payments
+                        WHERE resident_id = r.id AND voided_at IS NULL)
+                    + app.late_fee_total(r.id) AS owed
+                 FROM residents r
+                 JOIN organization_members m ON m.org_id = r.org_id AND m.role = 'owner'
+                WHERE r.id = %s LIMIT 1""",
+            (str(resident_id),),
+        ).fetchone()
+    if row is None or amount_paise <= row["owed"]:
+        return
+    with as_user(row["owner"], row["org_id"]) as cur:
+        cur.execute(
+            """INSERT INTO invoices (org_id, property_id, resident_id, kind, amount_paise, due_date, notes)
+               VALUES (%s, %s, %s, 'other', %s, app.today_ist(), 'Test charge')""",
+            (row["org_id"], row["property_id"], str(resident_id), amount_paise - row["owed"]),
+        )
+
+
+def owe_in(cur, resident_id, amount_paise: int) -> None:
+    """`owe` inside the caller's own transaction (it sees that transaction's earlier payments), for tests that insert
+    payments with SQL. Adds a short-term charge, which caretakers may create too."""
+    cur.execute(
+        """SELECT r.org_id, r.property_id,
+                  (SELECT coalesce(sum(amount_paise), 0) FROM invoices WHERE resident_id = r.id AND voided_at IS NULL)
+                - (SELECT coalesce(sum(amount_paise), 0) FROM payments WHERE resident_id = r.id AND voided_at IS NULL)
+                + app.late_fee_total(r.id) AS owed
+             FROM residents r WHERE r.id = %s""",
+        (str(resident_id),),
+    )
+    row = cur.fetchone()
+    if row is None or amount_paise <= row["owed"]:
+        return
+    cur.execute(
+        """INSERT INTO invoices (org_id, property_id, resident_id, kind, amount_paise, due_date, notes)
+           VALUES (%s, %s, %s, 'short_term', %s, app.today_ist(), 'Test charge')""",
+        (row["org_id"], row["property_id"], str(resident_id), amount_paise - row["owed"]),
+    )
+
+
+def api_client(bill_first: bool = True):
     """A TestClient with its own random client IP, so per-IP rate limits (BE-51) never build up across test
-    modules or repeated runs (every plain TestClient is "testclient")."""
+    modules or repeated runs (every plain TestClient is "testclient").
+
+    With `bill_first`, POST /api/v1/payments first makes the resident owe the amount (see `owe`), so tests about
+    something else can log any payment. Tests of the fixed-amount rule itself use `api_client(bill_first=False)`."""
     from fastapi.testclient import TestClient
 
     from app.main import app
 
-    return TestClient(app, client=(rand_ip(), 50000))
+    class _Client(TestClient):
+        def post(self, url, *args, **kwargs):
+            body = kwargs.get("json")
+            if (
+                bill_first
+                and str(url).rstrip("/") == "/api/v1/payments"
+                and isinstance(body, dict)
+                and isinstance(body.get("amount_paise"), int)
+                and body.get("resident_id")
+            ):
+                with suppress(ValueError):  # not a UUID: the request itself is what the test checks
+                    owe(UUID(str(body["resident_id"])), body["amount_paise"])
+            return super().post(url, *args, **kwargs)
+
+    return _Client(app, client=(rand_ip(), 50000))
 
 
 def rand_utr() -> str:

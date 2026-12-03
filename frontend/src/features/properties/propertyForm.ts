@@ -39,6 +39,10 @@ export const propertySchema = z.object({
   security_deposit: rupees('Security deposit'),
   maintenance_charge: rupees('Maintenance charge'),
   notice_deadline_day: dayOfMonth('Notice deadline day'),
+  late_fee_mode: z.enum(['off', 'per_day', 'once']),
+  late_fee: rupees('Late fee'),
+  late_fee_cap: rupees('Maximum late fee'),
+  checkin_needs_owner: z.boolean(),
 })
 
 export type PropertyFormValues = z.infer<typeof propertySchema>
@@ -56,6 +60,10 @@ export const DEFAULT_FORM_VALUES: PropertyFormValues = {
   security_deposit: '',
   maintenance_charge: '',
   notice_deadline_day: '5',
+  late_fee_mode: 'off',
+  late_fee: '',
+  late_fee_cap: '',
+  checkin_needs_owner: false,
 }
 
 /** Integer paise to an editable rupee string, using integer math only. */
@@ -81,6 +89,10 @@ export function propertyToFormValues(p: Property): PropertyFormValues {
     security_deposit: paiseToRupeeInput(p.security_deposit_paise),
     maintenance_charge: paiseToRupeeInput(p.maintenance_charge_paise),
     notice_deadline_day: String(p.notice_deadline_day),
+    late_fee_mode: p.late_fee_mode,
+    late_fee: p.late_fee_paise ? paiseToRupeeInput(p.late_fee_paise) : '',
+    late_fee_cap: p.late_fee_cap_paise == null ? '' : paiseToRupeeInput(p.late_fee_cap_paise),
+    checkin_needs_owner: p.checkin_needs_owner,
   }
 }
 
@@ -104,5 +116,9 @@ export function formValuesToBody(v: PropertyFormValues): PropertyCreate {
     security_deposit_paise: paiseOrZero(v.security_deposit),
     maintenance_charge_paise: paiseOrZero(v.maintenance_charge),
     notice_deadline_day: Number(v.notice_deadline_day),
+    late_fee_mode: v.late_fee_mode,
+    late_fee_paise: v.late_fee_mode === 'off' ? 0 : paiseOrZero(v.late_fee),
+    late_fee_cap_paise: v.late_fee_mode === 'per_day' && paiseOrZero(v.late_fee_cap) > 0 ? paiseOrZero(v.late_fee_cap) : null,
+    checkin_needs_owner: v.checkin_needs_owner,
   }
 }

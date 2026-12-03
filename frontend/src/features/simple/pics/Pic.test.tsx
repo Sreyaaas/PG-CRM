@@ -4,6 +4,11 @@ import { Pic } from './Pic'
 import { ALL_PIC_IDS, PICTURES, type PicId } from './pictures'
 
 const SECTION_4_IDS: PicId[] = [
+  // Added with the owner/caretaker split: My cash, complaint Fixed, New complaint, late fee
+  'my-cash',
+  'fixed',
+  'new-complaint',
+  'late-fee',
   // Added with the in-mode language button and exit confirm
   'exit',
   'language',

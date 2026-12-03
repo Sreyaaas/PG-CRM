@@ -30,6 +30,7 @@ const KIND_LABEL: Record<Invoice['kind'], string> = {
   deposit: 'Security deposit',
   maintenance_charge: 'Maintenance charge',
   exit_deduction: 'Exit deduction',
+  late_fee: 'Late fee',
   other: 'Other charge',
 }
 

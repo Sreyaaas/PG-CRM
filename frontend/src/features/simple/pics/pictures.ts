@@ -11,6 +11,7 @@ import {
   CalendarDays,
   Camera,
   Check,
+  CheckCheck,
   CircleAlert,
   CircleHelp,
   Crown,
@@ -27,6 +28,8 @@ import {
   MessageCircle,
   Phone,
   PhoneCall,
+  PiggyBank,
+  Plus,
   QrCode,
   Receipt,
   Shield,
@@ -34,6 +37,7 @@ import {
   ShowerHead,
   ThumbsDown,
   ThumbsUp,
+  Timer,
   TrendingDown,
   Truck,
   UserCog,
@@ -101,6 +105,10 @@ export type PicId =
   | 'back'
   | 'more'
   | 'speak'
+  | 'my-cash'
+  | 'fixed'
+  | 'new-complaint'
+  | 'late-fee'
 
 export interface PicSpec {
   id: PicId
@@ -169,6 +177,10 @@ export const PICTURES: Record<PicId, PicSpec> = {
   back: { id: 'back', label: 'Back', icon: ArrowLeft, fg: 'var(--sm-neutral)', bg: 'var(--sm-plate)' },
   more: { id: 'more', label: 'More', icon: ArrowRight, fg: 'var(--sm-neutral)', bg: 'var(--sm-plate)' },
   speak: { id: 'speak', label: 'Speak again', icon: Volume2, fg: 'var(--sm-neutral)', bg: 'var(--sm-plate)' },
+  'my-cash': { id: 'my-cash', label: 'My cash in hand', icon: PiggyBank, fg: 'var(--sm-neutral)', bg: 'var(--sm-plate)' },
+  fixed: { id: 'fixed', label: 'Fixed', icon: CheckCheck, fg: 'var(--sm-ok)', bg: 'var(--sm-ok-bg)' },
+  'new-complaint': { id: 'new-complaint', label: 'New complaint', icon: Plus, fg: 'var(--sm-neutral)', bg: 'var(--sm-plate)' },
+  'late-fee': { id: 'late-fee', label: 'Late fee', icon: Timer, fg: 'var(--sm-money-due)', bg: 'var(--sm-money-due-bg)' },
 }
 
 export const ALL_PIC_IDS = Object.keys(PICTURES) as PicId[]

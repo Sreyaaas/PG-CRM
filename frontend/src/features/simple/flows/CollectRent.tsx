@@ -1,49 +1,44 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useAuth } from '@/features/auth/AuthContext'
-import { useDuesQuery } from '@/features/dues/api'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useDuesQuery, type DueRow } from '@/features/dues/api'
 import { useLogPayment } from '@/features/payments/api'
 import { getErrorMessage } from '@/features/residents/api'
-import { BedPicker, type BedOption } from '../parts/BedPicker'
+import { formatINR } from '@/lib/money'
+import { cn } from '@/lib/utils'
+import { AllClear } from '../parts/AllClear'
 import { BigAmount } from '../parts/BigAmount'
-import { BuildingPicker, type BuildingOption } from '../parts/BuildingPicker'
 import { CancelCountdown } from '../parts/CancelCountdown'
 import { HoldToConfirm } from '../parts/HoldToConfirm'
 import { NumberPad } from '../parts/NumberPad'
 import { ResultScreen } from '../parts/ResultScreen'
-import { RoomPicker } from '../parts/RoomPicker'
 import { Pic } from '../pics/Pic'
 import { PRACTICE_DUES } from '../practice/practiceData'
 import { useSimpleMode } from '../simpleMode'
-import { useSimpleBoards } from '../useSimpleBoards'
 import { getPhraseText } from '../voice/phrases'
-import { speak } from '../voice/speak'
-import { ActionLabel } from '../parts/ActionLabel'
-import { ACTION_BTN } from '../parts/actionButton'
-import { cn } from '@/lib/utils'
+import { sayAmount, speak } from '../voice/speak'
 
-type Step = 'building' | 'room' | 'bed' | 'amount' | 'method' | 'qr' | 'confirm' | 'countdown' | 'result'
+type Step = 'pick' | 'how' | 'cash' | 'upi' | 'countdown' | 'result'
 
+/**
+ * The caretaker collects rent from someone standing in front of them. Every charge was fixed when the tenant was
+ * checked in, so nothing is typed: pick the person, see what they owe (late fee included), choose cash or UPI, hold
+ * to save. The server refuses any other amount.
+ */
 export function CollectRent() {
   const navigate = useNavigate()
-  const { membership } = useAuth()
+  const [params] = useSearchParams()
   const { prefs, isPractice } = useSimpleMode()
   const lang = prefs.lang ?? 'en'
-  const base = membership?.role === 'owner' ? '/owner' : '/caretaker'
 
-  const { properties, boards, isLoading } = useSimpleBoards()
   const duesQuery = useDuesQuery(null)
-  const dues = useMemo(() => (isPractice ? PRACTICE_DUES : Array.isArray(duesQuery.data) ? duesQuery.data : []), [
-    isPractice,
-    duesQuery.data,
-  ])
+  const dues: DueRow[] = useMemo(
+    () => (isPractice ? PRACTICE_DUES : Array.isArray(duesQuery.data) ? duesQuery.data : []),
+    [isPractice, duesQuery.data],
+  )
   const logPayment = useLogPayment()
 
-  const [step, setStep] = useState<Step>('building')
-  const [building, setBuilding] = useState<BuildingOption | null>(null)
-  const [roomLabel, setRoomLabel] = useState<string | null>(null)
-  const [selectedResidentId, setSelectedResidentId] = useState<string | null>(null)
-  const [amountRupees, setAmountRupees] = useState('')
+  const [pickedId, setPickedId] = useState<string | null>(params.get('resident'))
+  const [step, setStep] = useState<Step>(params.get('resident') ? 'how' : 'pick')
   const [method, setMethod] = useState<'cash' | 'upi'>('cash')
   const [utr, setUtr] = useState('')
   const [result, setResult] = useState<{ ok: boolean; error?: string | null; whatsappUrl?: string | null }>({
@@ -51,57 +46,16 @@ export function CollectRent() {
   })
   const idempotencyKeyRef = useRef<string>(crypto.randomUUID())
 
-  const effectiveBuilding = useMemo(
-    () => building ?? (properties.length === 1 ? { id: properties[0].id, name: properties[0].name } : null),
-    [building, properties],
-  )
-  const effectiveStep: Step = step === 'building' && properties.length === 1 ? 'room' : step
+  const person = dues.find((d) => d.resident_id === pickedId) ?? null
+  const amount = person?.outstanding_paise ?? 0
 
-  const activeBoard = useMemo(() => {
-    if (effectiveBuilding) return boards.find((b) => b.property.id === effectiveBuilding.id) ?? null
-    return boards.length === 1 ? boards[0] : null
-  }, [boards, effectiveBuilding])
-
-  const dueByResident = useMemo(() => {
-    const m = new Map<string, (typeof dues)[number]>()
-    for (const d of dues) {
-      if (d.resident_id) m.set(d.resident_id, d)
-    }
-    return m
-  }, [dues])
-
-  const rooms = useMemo(() => {
-    if (!activeBoard) return []
-    return activeBoard.rooms.map((r) => {
-      const hasDue = (r.beds ?? []).some((b) => b.stay?.resident?.id && dueByResident.has(b.stay.resident.id))
-      return { id: r.id, label: r.label, hasDue }
-    })
-  }, [activeBoard, dueByResident])
-
-  const roomBeds = useMemo((): BedOption[] => {
-    if (!activeBoard || !roomLabel) return []
-    const room = activeBoard.rooms.find((r) => r.label === roomLabel)
-    if (!room) return []
-    return (room.beds ?? [])
-      .filter((b) => b.is_active && b.stay?.resident?.id)
-      .map((b) => ({
-        id: b.id,
-        label: b.label,
-        status: b.status as BedOption['status'],
-        hasDue: Boolean(b.stay?.resident?.id && dueByResident.has(b.stay.resident.id)),
-      }))
-  }, [activeBoard, roomLabel, dueByResident])
-
-  const paise = Number(amountRupees || '0') * 100
-
-  // The resident has already paid on their phone: ask for the 12-digit UPI reference from their screen.
-  // (No QR here: a UPI QR without the building's UPI ID pays nobody.)
   useEffect(() => {
-    if (step === 'qr') void speak('enter-upi-number')
-  }, [step])
+    if (step === 'how' && person) void sayAmount(person.outstanding_paise)
+    if (step === 'upi') void speak('enter-upi-number')
+  }, [step, person])
 
   const sendPayment = async () => {
-    if (!selectedResidentId || paise <= 0) return
+    if (!person || amount <= 0) return
     if (isPractice) {
       setResult({ ok: true, whatsappUrl: 'https://wa.me/919000000001' })
       setStep('result')
@@ -109,8 +63,8 @@ export function CollectRent() {
     }
     try {
       const payment = await logPayment.mutateAsync({
-        residentId: selectedResidentId,
-        amountPaise: paise,
+        residentId: person.resident_id,
+        amountPaise: amount,
         method,
         utr: method === 'upi' ? utr : null,
         invoiceId: null,
@@ -118,14 +72,13 @@ export function CollectRent() {
         idempotencyKey: idempotencyKeyRef.current,
       })
       setResult({ ok: true, whatsappUrl: payment.whatsapp_url ?? null })
-      setStep('result')
     } catch (err) {
       setResult({ ok: false, error: getErrorMessage(err, 'Could not save') })
-      setStep('result')
     }
+    setStep('result')
   }
 
-  if (isLoading) {
+  if (!isPractice && duesQuery.isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center">
         <Pic id="collect-rent" size="xl" />
@@ -133,71 +86,77 @@ export function CollectRent() {
     )
   }
 
-  if (effectiveStep === 'building') {
+  if (step === 'result') {
     return (
-      <BuildingPicker
-        buildings={properties.map((p) => ({ id: p.id, name: p.name }))}
-        onSelect={(b) => {
-          setBuilding(b)
-          setStep('room')
-        }}
+      <ResultScreen
+        ok={result.ok}
+        errorMessage={result.error}
+        whatsappUrl={result.whatsappUrl}
+        onHome={() => navigate('/caretaker')}
       />
     )
   }
 
-  if (effectiveStep === 'room') {
-    return (
-      <RoomPicker
-        rooms={rooms}
-        onSelect={(r) => {
-          setRoomLabel(r.label)
-          setStep('bed')
-        }}
-      />
-    )
+  if (step === 'countdown') {
+    return <CancelCountdown seconds={5} onSend={() => void sendPayment()} onCancel={() => setStep('how')} />
   }
 
-  if (effectiveStep === 'bed') {
+  // Who is paying: everyone who owes, most overdue first, each with their name, bed and the fixed amount.
+  if (step === 'pick' || !person) {
+    if (dues.length === 0) return <AllClear topic="collect-rent" testId="collect-nobody-owes" />
     return (
-      <BedPicker
-        beds={roomBeds}
-        onSelect={(bedOpt) => {
-          const room = activeBoard?.rooms.find((r) => r.label === roomLabel)
-          const rawBed = room?.beds?.find((b) => b.id === bedOpt.id)
-          const resId = rawBed?.stay?.resident?.id ?? null
-          if (!resId) return
-          setSelectedResidentId(resId)
-          const due = dueByResident.get(resId)
-          const defaultRupees = due && due.outstanding_paise > 0 ? Math.round(due.outstanding_paise / 100) : 0
-          setAmountRupees(defaultRupees > 0 ? String(defaultRupees) : '')
-          setStep('amount')
-        }}
-      />
-    )
-  }
-
-  if (effectiveStep === 'amount') {
-    return (
-      <div data-testid="collect-amount-step" className="flex flex-1 flex-col items-center justify-between gap-2">
-        <BigAmount paise={paise} tone="ok" />
-        <NumberPad value={amountRupees} onChange={setAmountRupees} maxLength={6} testIdPrefix="amount-pad" />
-        <button
-          type="button"
-          data-testid="collect-amount-next"
-          disabled={paise <= 0}
-          onClick={() => setStep('method')}
-          className={cn(ACTION_BTN, 'w-full max-w-xs !border-transparent bg-[var(--sm-ok)]')}
-        >
-          <ActionLabel pic="ok" phrase="next" tone="white" />
-        </button>
+      <div data-testid="collect-pick" className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 py-1">
+        {dues.map((d) => (
+          <button
+            key={d.resident_id}
+            type="button"
+            data-testid={`collect-person-${d.resident_id}`}
+            onClick={() => {
+              setPickedId(d.resident_id)
+              setStep('how')
+            }}
+            className="sm-press flex min-h-20 shrink-0 items-center gap-3 rounded-card bg-surface px-4 py-3 text-left"
+          >
+            {d.bed_label && <span className="sm-room-number shrink-0">{d.bed_label}</span>}
+            <span className="min-w-0 flex-1 truncate text-lg font-semibold text-ink">{d.full_name}</span>
+            <span
+              className={cn(
+                'sm-tabular shrink-0 text-lg font-bold',
+                d.days_overdue > 0 ? 'text-[var(--sm-money-due)]' : 'text-ink',
+              )}
+            >
+              {formatINR(d.outstanding_paise)}
+            </span>
+          </button>
+        ))}
       </div>
     )
   }
 
-  if (effectiveStep === 'method') {
+  const header = (
+    <div className="flex flex-col items-center gap-2">
+      {person.bed_label && <span className="sm-room-number">{person.bed_label}</span>}
+      <span data-testid="collect-name" className="text-center text-xl font-semibold text-ink">
+        {person.full_name}
+      </span>
+    </div>
+  )
+
+  if (step === 'how') {
     return (
-      <div data-testid="collect-method-step" className="flex flex-1 flex-col items-center justify-center gap-4">
-        <BigAmount paise={paise} />
+      <div data-testid="collect-how-step" className="flex flex-1 flex-col items-center justify-center gap-5">
+        {header}
+        <div className="flex flex-col items-center gap-1">
+          <BigAmount paise={amount} tone="ok" interactive={false} />
+          {person.late_fee_paise > 0 && (
+            <span data-testid="collect-late-fee" className="flex items-center gap-2 text-[var(--sm-money-due)]">
+              <Pic id="late-fee" size="sm" />
+              <span className="text-base font-semibold">
+                {getPhraseText('late-fee', lang)} {formatINR(person.late_fee_paise)}
+              </span>
+            </span>
+          )}
+        </div>
         <div className="grid w-full grid-cols-2 gap-4">
           <button
             type="button"
@@ -205,9 +164,9 @@ export function CollectRent() {
             onClick={() => {
               setMethod('cash')
               void speak('cash')
-              setStep('confirm')
+              setStep('cash')
             }}
-            className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-4 sm-press"
+            className="sm-press flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-4"
           >
             <Pic id="cash" size="lg" />
             <span className="text-[15px] font-bold text-ink">{getPhraseText('cash', lang)}</span>
@@ -217,10 +176,9 @@ export function CollectRent() {
             data-testid="collect-method-upi"
             onClick={() => {
               setMethod('upi')
-              void speak('upi-qr')
-              setStep('qr')
+              setStep('upi')
             }}
-            className="flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-4 sm-press"
+            className="sm-press flex min-h-[140px] flex-col items-center justify-center gap-2 rounded-card bg-surface p-4"
           >
             <Pic id="upi-qr" size="lg" />
             <span className="text-[15px] font-bold text-ink">{getPhraseText('upi-qr', lang)}</span>
@@ -230,10 +188,11 @@ export function CollectRent() {
     )
   }
 
-  if (effectiveStep === 'qr') {
+  if (step === 'upi') {
+    // The tenant has paid on their phone: the 12-digit UPI reference from their screen proves it.
     return (
       <div data-testid="collect-qr-step" className="flex flex-1 flex-col items-center justify-between gap-1">
-        <Pic id="upi-qr" size="md" />
+        <BigAmount paise={amount} tone="ok" interactive={false} />
         <p className="text-center text-sm font-semibold text-muted">{getPhraseText('enter-upi-number', lang)}</p>
         <div
           data-testid="collect-utr-display"
@@ -242,44 +201,19 @@ export function CollectRent() {
           {utr || '____________'}
         </div>
         <NumberPad value={utr} onChange={setUtr} maxLength={12} testIdPrefix="utr-pad" />
-        <HoldToConfirm
-          testId="collect-qr-confirm"
-          disabled={utr.length !== 12}
-          onConfirm={() => setStep('countdown')}
-        />
+        <HoldToConfirm testId="collect-qr-confirm" disabled={utr.length !== 12} onConfirm={() => setStep('countdown')} />
       </div>
-    )
-  }
-
-  if (effectiveStep === 'confirm') {
-    return (
-      <div data-testid="collect-confirm-step" className="flex flex-1 flex-col items-center justify-center gap-6">
-        <Pic id={method === 'cash' ? 'cash' : 'upi-qr'} size="xl" />
-        <BigAmount paise={paise} tone="ok" />
-        <HoldToConfirm
-          testId="collect-cash-confirm"
-          onConfirm={() => setStep('countdown')}
-        />
-      </div>
-    )
-  }
-
-  if (effectiveStep === 'countdown') {
-    return (
-      <CancelCountdown
-        seconds={5}
-        onSend={() => void sendPayment()}
-        onCancel={() => setStep('method')}
-      />
     )
   }
 
   return (
-    <ResultScreen
-      ok={result.ok}
-      errorMessage={result.error}
-      whatsappUrl={result.whatsappUrl}
-      onHome={() => navigate(base)}
-    />
+    <div data-testid="collect-confirm-step" className="flex flex-1 flex-col items-center justify-center gap-6">
+      {header}
+      <Pic id="cash" size="xl" />
+      <span data-testid="collect-paid-label" className="sm-tabular text-center text-2xl font-bold text-ink">
+        {getPhraseText('paid-amount', lang, { amount: formatINR(amount) })}
+      </span>
+      <HoldToConfirm testId="collect-cash-confirm" onConfirm={() => setStep('countdown')} />
+    </div>
   )
 }

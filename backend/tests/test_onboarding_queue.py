@@ -125,6 +125,7 @@ def test_list_and_detail_scoped_to_property(w):
     assert [x["id"] for x in r.json()] == [w.req]
     assert set(r.json()[0]) == {
         "id", "full_name", "phone", "occupation", "employer_or_college", "is_foreign_national", "created_at",
+        "owner_must_approve",
     }  # fmt: skip
     r = client.get(f"/api/v1/onboarding-requests?property_id={w.prop_b}", headers=w.owner_h)
     assert [x["id"] for x in r.json()] == [other]

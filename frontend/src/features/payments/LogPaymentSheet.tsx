@@ -7,12 +7,12 @@ import { Utr, formatUtr } from '@/components/Utr'
 import { Chip } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
-import { Input, MoneyInput, Select, Textarea } from '@/components/ui/input'
+import { Input, Textarea } from '@/components/ui/input'
 import { Notice } from '@/components/ui/misc'
 import { Sheet } from '@/components/ui/sheet'
-import { useLedgerQuery } from '@/features/dues/api'
+import { useLedgerQuery, type ResidentLedger } from '@/features/dues/api'
 import { getErrorMessage } from '@/features/residents/api'
-import { formatINR, parseRupeesToPaise } from '@/lib/money'
+import { formatINR } from '@/lib/money'
 import { isNetworkError } from '@/offline/retryQueue'
 import { retryQueue } from '@/offline/transport'
 import { useLogPayment, type Payment, type PaymentMethod } from './api'
@@ -31,49 +31,56 @@ function cleanUtr(value: string): string {
   return value.replace(/\D/g, '').slice(0, UTR_LENGTH)
 }
 
-function paiseToInput(paise: number): string {
-  if (paise <= 0) return ''
-  return paise % 100 === 0 ? String(paise / 100) : (paise / 100).toFixed(2)
-}
-
-function parsePositivePaise(value: string): number | null {
-  try {
-    const p = parseRupeesToPaise(value)
-    return p > 0 ? p : null
-  } catch {
-    return null
+/**
+ * What is still unpaid, bill by bill: payments cover the oldest bills first (as the server does), then today's late
+ * fees, which are billed when this payment is saved.
+ */
+function unpaidLines(ledger: ResidentLedger): { key: string; label: string; paise: number }[] {
+  const entries = ledger.entries.filter((e) => !e.voided)
+  let paid = entries.filter((e) => e.type === 'payment').reduce((sum, e) => sum - e.amount_paise, 0)
+  const lines: { key: string; label: string; paise: number }[] = []
+  for (const e of entries) {
+    if (e.type !== 'invoice') continue
+    const covered = Math.min(e.amount_paise, Math.max(0, paid))
+    paid -= covered
+    if (e.amount_paise > covered) lines.push({ key: e.id, label: e.description, paise: e.amount_paise - covered })
   }
+  for (const f of ledger.late_fees) {
+    lines.push({ key: `late-${f.invoice_id}`, label: `Late fee, ${f.days_late} day${f.days_late === 1 ? '' : 's'}`, paise: f.fee_paise })
+  }
+  return lines
 }
 
 interface Props {
   residentId: string
   residentName: string
-  outstandingPaise: number
+  /** What the list showed; the sheet uses the resident's ledger, read fresh, for the amount. */
+  outstandingPaise?: number
   onClose: () => void
 }
 
 /**
- * Log a payment at the desk. Mount only while open: each open gets a fresh Idempotency-Key and a fresh
- * pre-filled amount. A retry of the same request reuses the key, so a network failure cannot double-record.
+ * Log a payment at the desk. Every charge is fixed at check-in, so the amount is never typed: it is exactly what the
+ * resident owes now (late fee included), and the server refuses anything else. Mount only while open: each open
+ * gets a fresh Idempotency-Key. A retry of the same request reuses the key, so a network failure cannot double-record.
  */
-export function LogPaymentSheet({ residentId, residentName, outstandingPaise, onClose }: Props) {
+export function LogPaymentSheet({ residentId, residentName, onClose }: Props) {
   const { showToast } = useToast()
   const log = useLogPayment()
   const attempt = useRef({ key: crypto.randomUUID(), signature: null as string | null })
   const inFlight = useRef(false)
-  const [amount, setAmount] = useState(() => paiseToInput(outstandingPaise))
   const [method, setMethod] = useState<PaymentMethod>('cash')
   const [utr, setUtr] = useState('')
-  const [invoiceId, setInvoiceId] = useState('')
   const [notes, setNotes] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
   const [done, setDone] = useState<Payment | null>(null)
   const [queued, setQueued] = useState(false)
 
   const ledger = useLedgerQuery(residentId)
-  const invoices = (ledger.data?.entries ?? []).filter((e) => e.type === 'invoice' && !e.voided)
+  const owed = ledger.data?.outstanding_paise ?? 0
+  const lines = ledger.data ? unpaidLines(ledger.data) : []
 
-  const paise = parsePositivePaise(amount)
+  const paise = owed > 0 ? owed : null
   const needsUtr = method !== 'cash'
   const utrReady = !needsUtr || utr.length === UTR_LENGTH
   const canSubmit = paise !== null && utrReady && !log.isPending
@@ -91,7 +98,7 @@ export function LogPaymentSheet({ residentId, residentName, outstandingPaise, on
       amountPaise: paise,
       method,
       utr: needsUtr ? utr : null,
-      invoiceId: invoiceId || null,
+      invoiceId: null,
       notes,
     }
     // The same request again (a retry) keeps its key; an edited request is a new one and gets a new key.
@@ -118,7 +125,7 @@ export function LogPaymentSheet({ residentId, residentName, outstandingPaise, on
               amount_paise: paise,
               method,
               utr_number: needsUtr ? utr : null,
-              invoice_id: invoiceId || null,
+              invoice_id: null,
               notes: notesTrim ? notesTrim : null,
             },
           })
@@ -230,36 +237,29 @@ export function LogPaymentSheet({ residentId, residentName, outstandingPaise, on
       <form id="log-payment-form" onSubmit={(e) => void submit(e)} className="flex flex-col gap-4 py-1" noValidate>
         {formError && <Notice role="alert">{formError}</Notice>}
 
-        <Field id="pay-amount" label="Amount">
-          <MoneyInput
-            id="pay-amount"
-            data-autofocus
-            inputMode="decimal"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {outstandingPaise > 0 && (
-              <button
-                type="button"
-                onClick={() => setAmount(paiseToInput(outstandingPaise))}
-                className="rounded-chip bg-surface-2 px-2.5 py-1 text-[12px] font-medium text-ink hover:bg-surface-3 tabular-nums"
-              >
-                Full due
-              </button>
-            )}
-            {[5000, 8000, 10000].map((rs) => (
-              <button
-                key={rs}
-                type="button"
-                onClick={() => setAmount(String(rs))}
-                className="rounded-chip bg-surface-2 px-2.5 py-1 text-[12px] font-medium text-ink hover:bg-surface-3 tabular-nums"
-              >
-                ₹{rs.toLocaleString('en-IN')}
-              </button>
-            ))}
-          </div>
-        </Field>
+        {/* Every charge was fixed at check-in: the amount is what they owe, never typed. */}
+        <div data-testid="pay-owed" className="flex flex-col gap-2 rounded-card border border-line bg-surface-2 p-3">
+          {ledger.isLoading ? (
+            <p className="text-[13.5px] text-muted">Loading what they owe…</p>
+          ) : owed <= 0 ? (
+            <p className="text-[13.5px] text-muted">Nothing is owed right now.</p>
+          ) : (
+            <>
+              <ul className="flex flex-col gap-1 text-[13.5px]">
+                {lines.map((l) => (
+                  <li key={l.key} className="flex items-baseline justify-between gap-3">
+                    <span className="text-muted">{l.label}</span>
+                    <Money paise={l.paise} className="text-ink" />
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-baseline justify-between gap-3 border-t border-line pt-2">
+                <span className="text-[13.5px] font-medium text-ink">Amount</span>
+                <Money paise={owed} className="text-[22px] font-semibold text-ink" />
+              </div>
+            </>
+          )}
+        </div>
 
         <div className="flex flex-col gap-1.5">
           <span id="pay-method-label" className="text-[13.5px] font-medium text-ink">
@@ -297,19 +297,6 @@ export function LogPaymentSheet({ residentId, residentName, outstandingPaise, on
               value={formatUtr(utr)}
               onChange={(e) => setUtr(cleanUtr(e.target.value))}
             />
-          </Field>
-        )}
-
-        {invoices.length > 0 && (
-          <Field id="pay-invoice" label="Invoice (optional)">
-            <Select id="pay-invoice" value={invoiceId} onChange={(e) => setInvoiceId(e.target.value)}>
-              <option value="">Oldest unpaid</option>
-              {invoices.map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.reference} · {i.description}
-                </option>
-              ))}
-            </Select>
           </Field>
         )}
 

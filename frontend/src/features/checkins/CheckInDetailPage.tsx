@@ -10,6 +10,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { Field } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/input'
 import { LoadingRows, Notice, PageHeader } from '@/components/ui/misc'
+import { useAuth } from '@/features/auth/AuthContext'
 import { ApproveSheet } from './ApproveSheet'
 import { getErrorMessage, useCheckinDetail, useRejectCheckin } from './useCheckins'
 
@@ -53,6 +54,9 @@ export function CheckInDetailPage() {
   const [zoomPhoto, setZoomPhoto] = useState<{ url: string; label: string } | null>(null)
 
   const detail = query.data
+  const { membership } = useAuth()
+  // The owner may approve every new tenant themself (building setting); the database refuses a caretaker anyway.
+  const ownerOnly = Boolean(detail?.owner_must_approve) && membership?.role !== 'owner'
 
   async function handleConfirmReject() {
     setRejectError(null)
@@ -211,15 +215,21 @@ export function CheckInDetailPage() {
                 </Card>
               ) : (
                 <div className="flex flex-col gap-2.5 sm:flex-row-reverse">
-                  <Button
-                    type="button"
-                    variant="brand"
-                    size="lg"
-                    className="w-full sm:flex-1"
-                    onClick={() => setApproveOpen(true)}
-                  >
-                    Approve
-                  </Button>
+                  {ownerOnly ? (
+                    <Notice tone="warning" className="w-full sm:flex-1">
+                      In this building the owner approves every new tenant. They'll see this request.
+                    </Notice>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="brand"
+                      size="lg"
+                      className="w-full sm:flex-1"
+                      onClick={() => setApproveOpen(true)}
+                    >
+                      Approve
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="secondary"

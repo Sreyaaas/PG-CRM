@@ -86,6 +86,7 @@ describe('SM-04 Simple shell & home + SM-11 Help, helper call & practice mode', 
               overdue_count: 1,
               overdue_paise: 850000,
               open_complaints: 0,
+              cash_in_hand_paise: 1250000,
               moving_out_soon: [],
               setup: [],
               owner: null,
@@ -116,6 +117,51 @@ describe('SM-04 Simple shell & home + SM-11 Help, helper call & practice mode', 
     expect(screen.queryByTestId('simple-tile-approvals')).not.toBeInTheDocument()
     expect(screen.queryByTestId('simple-tile-cash')).not.toBeInTheDocument()
     expect(screen.getByTestId('simple-tile-collect')).toBeInTheDocument()
+    expect(screen.getByTestId('simple-tile-expense')).toBeInTheDocument()
+    expect(screen.getByTestId('simple-tile-mycash')).toBeInTheDocument()
+    // The caretaker's top card is the cash in their hand, not the rent still owed
+    expect(screen.getByTestId('simple-money-card')).toHaveTextContent('My cash')
+    expect(screen.getByTestId('simple-money-card')).toHaveTextContent('12,500')
+    expect(screen.getByTestId('simple-role-badge')).toHaveTextContent('Caretaker')
+  })
+
+  test('the owner watches and decides: no Collect, Expense or My cash tiles', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+        const { url } = reqInfo(input, init)
+        if (url.includes('/api/v1/home')) {
+          return Promise.resolve(
+            jsonResponse({
+              role: 'owner',
+              beds: { total: 10, occupied: 7, vacant: 2, on_notice: 1, reserved: 0 },
+              pending_checkins: 1,
+              dues_count: 3,
+              dues_paise: 2550000,
+              overdue_count: 1,
+              overdue_paise: 850000,
+              open_complaints: 0,
+              cash_in_hand_paise: 0,
+              moving_out_soon: [],
+              setup: [],
+            }),
+          )
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+
+    renderApp(OWNER_ME, '/owner')
+
+    await waitFor(() => expect(screen.getByTestId('simple-money-card')).toBeInTheDocument())
+    for (const id of ['approvals', 'cash', 'waiting', 'beds', 'leaving', 'complaint']) {
+      expect(screen.getByTestId(`simple-tile-${id}`)).toBeInTheDocument()
+    }
+    for (const id of ['collect', 'expense', 'mycash']) {
+      expect(screen.queryByTestId(`simple-tile-${id}`)).not.toBeInTheDocument()
+    }
+    expect(screen.getByTestId('simple-money-card')).toHaveTextContent('25,500')
+    expect(screen.getByTestId('simple-role-badge')).toHaveTextContent('Owner')
   })
 
   test('[SM-11/AC1] Help button plays video if file exists, else reads steps aloud', async () => {

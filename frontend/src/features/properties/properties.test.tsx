@@ -69,6 +69,10 @@ function makeProperty(over: Record<string, unknown> = {}) {
     security_deposit_paise: 0,
     maintenance_charge_paise: 0,
     notice_deadline_day: 5,
+    late_fee_mode: 'off',
+    late_fee_paise: 0,
+    late_fee_cap_paise: null,
+    checkin_needs_owner: false,
     is_active: true,
     created_at: '2026-01-01T00:00:00Z',
     updated_at: '2026-01-01T00:00:00Z',
@@ -148,6 +152,10 @@ describe('Property setup', () => {
       security_deposit_paise: 800000,
       maintenance_charge_paise: 150000,
       notice_deadline_day: 7,
+      late_fee_mode: 'off',
+      late_fee_paise: 0,
+      late_fee_cap_paise: null,
+      checkin_needs_owner: false,
     })
     expect(await screen.findByRole('heading', { name: 'Lake View' })).toBeInTheDocument()
   })
@@ -180,6 +188,32 @@ describe('Property setup', () => {
       notice_deadline_day: 12,
       security_deposit_paise: 500000,
       maintenance_charge_paise: 12050,
+    })
+  })
+
+  test('the owner sets a late fee per day with a maximum, and that only they approve new tenants', async () => {
+    signIn('owner')
+    const existing = makeProperty()
+    const calls = mockApi((c) => {
+      if (c.method === 'GET' && c.url === '/api/v1/properties/prop-1') return jsonResponse(existing)
+      if (c.method === 'PATCH') return jsonResponse(existing)
+      if (c.method === 'GET') return jsonResponse([])
+    })
+
+    renderApp(['/owner/properties/prop-1/edit'])
+
+    fireEvent.change(await screen.findByLabelText(/^late fee$/i), { target: { value: 'per_day' } })
+    typeInto(/late fee per day/i, '50')
+    typeInto(/most the late fee can add up to/i, '500')
+    fireEvent.click(screen.getByLabelText(/only i approve new tenants/i))
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+
+    await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))
+    expect(calls.find((c) => c.method === 'PATCH')!.body).toMatchObject({
+      late_fee_mode: 'per_day',
+      late_fee_paise: 5000,
+      late_fee_cap_paise: 50000,
+      checkin_needs_owner: true,
     })
   })
 

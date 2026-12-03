@@ -5069,7 +5069,7 @@
           "invoices"
         ],
         "summary": "Generate Due",
-        "description": "Create this month's (or `month`'s) rent invoices for every open monthly stay in the buildings the caller can\naccess. Safe to run any number of times: a month already invoiced creates 0.",
+        "description": "Create this month's (or `month`'s) rent invoices for every open monthly stay in the buildings the caller can\naccess. Safe to run any number of times: a month already invoiced creates 0. The current month is also made\nautomatically whenever dues, the home screen, residents or a ledger are read.",
         "operationId": "generate_due_api_v1_invoices_generate_due_post",
         "security": [
           {
@@ -5631,6 +5631,120 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/VoidRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{invoice_id}/cancel-late-fee": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "Cancel Late Fee",
+        "description": "Owner only. No late fee is charged for this rent bill, now or later. Once per bill, with a reason; the\ndatabase refuses anything but a rent bill (422) and anyone but the owner (403).",
+        "operationId": "cancel_late_fee_api_v1_invoices__invoice_id__cancel_late_fee_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invoice Id"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Organization the request acts on",
+              "title": "X-Org-Id"
+            },
+            "description": "Organization the request acts on"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LateFeeCancel"
               }
             }
           }
@@ -11750,7 +11864,12 @@
           "outstanding_paise": {
             "type": "integer",
             "title": "Outstanding Paise",
-            "description": "Non-void invoices minus non-void payments"
+            "description": "What they owe now, and the only amount a payment may be: non-void invoices minus non-void payments, plus late_fee_paise"
+          },
+          "late_fee_paise": {
+            "type": "integer",
+            "title": "Late Fee Paise",
+            "description": "Late fee worked out for today, not billed yet (billed when they pay)"
           },
           "oldest_due_date": {
             "type": "string",
@@ -11776,6 +11895,7 @@
           "phone",
           "bed_label",
           "outstanding_paise",
+          "late_fee_paise",
           "oldest_due_date",
           "days_overdue",
           "whatsapp_url"
@@ -12483,7 +12603,8 @@
               "deposit",
               "maintenance_charge",
               "exit_deduction",
-              "other"
+              "other",
+              "late_fee"
             ],
             "title": "Kind"
           },
@@ -12765,6 +12886,53 @@
           "notice_deadline_day"
         ],
         "title": "JoinInfo"
+      },
+      "LateFeeCancel": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "LateFeeCancel"
+      },
+      "LateFeeDue": {
+        "properties": {
+          "invoice_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Invoice Id",
+            "description": "The rent bill that is late"
+          },
+          "invoice_no": {
+            "type": "string",
+            "title": "Invoice No"
+          },
+          "days_late": {
+            "type": "integer",
+            "title": "Days Late"
+          },
+          "fee_paise": {
+            "type": "integer",
+            "title": "Fee Paise",
+            "description": "Worked out for today from the building's late-fee setting"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice_id",
+          "invoice_no",
+          "days_late",
+          "fee_paise"
+        ],
+        "title": "LateFeeDue"
       },
       "LedgerEntry": {
         "properties": {
@@ -13385,6 +13553,11 @@
             ],
             "title": "Review Note"
           },
+          "owner_must_approve": {
+            "type": "boolean",
+            "title": "Owner Must Approve",
+            "description": "The building's checkin_needs_owner: caretakers can't approve"
+          },
           "suggested": {
             "$ref": "#/components/schemas/OnboardingSuggested"
           }
@@ -13425,6 +13598,7 @@
           "reviewed_by",
           "reviewed_at",
           "review_note",
+          "owner_must_approve",
           "suggested"
         ],
         "title": "OnboardingRequestDetail"
@@ -13472,6 +13646,11 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "owner_must_approve": {
+            "type": "boolean",
+            "title": "Owner Must Approve",
+            "description": "The building's checkin_needs_owner: caretakers can't approve"
           }
         },
         "type": "object",
@@ -13482,7 +13661,8 @@
           "occupation",
           "employer_or_college",
           "is_foreign_national",
-          "created_at"
+          "created_at",
+          "owner_must_approve"
         ],
         "title": "OnboardingRequestSummary"
       },
@@ -14148,7 +14328,7 @@
             "type": "integer",
             "exclusiveMinimum": 0.0,
             "title": "Amount Paise",
-            "description": "Amount in paise (\u20b91 = 100)"
+            "description": "Exactly what the resident owes (outstanding_paise on GET /dues), late fee included. Any other amount is refused (422): every charge is fixed at check-in, so nobody types an amount"
           },
           "method": {
             "type": "string",
@@ -14336,6 +14516,38 @@
             "type": "integer",
             "title": "Notice Deadline Day"
           },
+          "late_fee_mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "per_day",
+              "once"
+            ],
+            "title": "Late Fee Mode"
+          },
+          "late_fee_paise": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Late Fee Paise",
+            "description": "Amount in paise (\u20b91 = 100)"
+          },
+          "late_fee_cap_paise": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0,
+                "description": "Amount in paise (\u20b91 = 100)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Fee Cap Paise"
+          },
+          "checkin_needs_owner": {
+            "type": "boolean",
+            "title": "Checkin Needs Owner"
+          },
           "is_active": {
             "type": "boolean",
             "title": "Is Active"
@@ -14370,6 +14582,10 @@
           "security_deposit_paise",
           "maintenance_charge_paise",
           "notice_deadline_day",
+          "late_fee_mode",
+          "late_fee_paise",
+          "late_fee_cap_paise",
+          "checkin_needs_owner",
           "is_active",
           "created_at",
           "updated_at"
@@ -14510,6 +14726,41 @@
             "title": "Notice Deadline Day",
             "description": "Notice on/before this day makes the current month the last one. Default 5"
           },
+          "late_fee_mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "per_day",
+              "once"
+            ],
+            "title": "Late Fee Mode",
+            "description": "off (default), per_day: late_fee_paise for each day after the due day, once: late_fee_paise once"
+          },
+          "late_fee_paise": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Late Fee Paise",
+            "description": "The late fee: per day or once, by late_fee_mode. Default 0"
+          },
+          "late_fee_cap_paise": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "Amount in paise (\u20b91 = 100)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Fee Cap Paise",
+            "description": "per_day only: the most it can add up to. Null = no maximum"
+          },
+          "checkin_needs_owner": {
+            "type": "boolean",
+            "title": "Checkin Needs Owner",
+            "description": "true: only the owner can approve new tenants here (caretakers can still reject). Default false"
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -14629,6 +14880,41 @@
             "minimum": 1.0,
             "title": "Notice Deadline Day",
             "description": "Notice on/before this day makes the current month the last one. Default 5"
+          },
+          "late_fee_mode": {
+            "type": "string",
+            "enum": [
+              "off",
+              "per_day",
+              "once"
+            ],
+            "title": "Late Fee Mode",
+            "description": "off (default), per_day: late_fee_paise for each day after the due day, once: late_fee_paise once"
+          },
+          "late_fee_paise": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Late Fee Paise",
+            "description": "The late fee: per day or once, by late_fee_mode. Default 0"
+          },
+          "late_fee_cap_paise": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0,
+                "description": "Amount in paise (\u20b91 = 100)"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Late Fee Cap Paise",
+            "description": "per_day only: the most it can add up to. Null = no maximum"
+          },
+          "checkin_needs_owner": {
+            "type": "boolean",
+            "title": "Checkin Needs Owner",
+            "description": "true: only the owner can approve new tenants here (caretakers can still reject). Default false"
           },
           "name": {
             "type": "string",
@@ -14776,7 +15062,8 @@
               "deposit",
               "maintenance_charge",
               "exit_deduction",
-              "other"
+              "other",
+              "late_fee"
             ],
             "title": "Kind"
           },
@@ -15540,7 +15827,16 @@
           },
           "outstanding_paise": {
             "type": "integer",
-            "title": "Outstanding Paise"
+            "title": "Outstanding Paise",
+            "description": "The balance plus the late fees below: what a payment must be"
+          },
+          "late_fees": {
+            "items": {
+              "$ref": "#/components/schemas/LateFeeDue"
+            },
+            "type": "array",
+            "title": "Late Fees",
+            "description": "Late fees for today, not billed yet (billed when they pay)"
           },
           "entries": {
             "items": {
@@ -15568,6 +15864,7 @@
           "resident_id",
           "full_name",
           "outstanding_paise",
+          "late_fees",
           "entries",
           "whatsapp_url"
         ],

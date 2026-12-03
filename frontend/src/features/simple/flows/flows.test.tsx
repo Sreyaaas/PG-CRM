@@ -169,46 +169,30 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
     expect(screen.getByTestId('due-call')).toHaveAttribute('href', 'tel:9876543210')
   })
 
-  test('[SM-08/AC1,AC2,AC3] Collect rent cash posts once with Idempotency-Key; QR requires 12 digits; API error shows red X and message', async () => {
+  test('[SM-08/AC1,AC2,AC3] Collect rent: pick the person, the fixed amount is shown (nothing typed), cash posts once with Idempotency-Key; QR requires 12 digits', async () => {
     let postHeaders: Headers = new Headers()
+    let postBody: Record<string, unknown> | null = null
     let postCount = 0
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const { url, method, headers } = await reqInfo(input, init)
-        if (url.includes('/api/v1/properties')) {
-          return jsonResponse([{ id: 'prop-1', name: 'Main PG' }])
-        }
-        if (url.includes('/api/v1/bed-board')) {
-          return jsonResponse({
-            properties: [
-              {
-                id: 'prop-1',
-                rooms: [
-                  {
-                    id: 'r-101',
-                    label: '101',
-                    beds: [
-                      {
-                        id: 'b-1',
-                        label: '1',
-                        status: 'occupied',
-                        is_active: true,
-                        stay: { id: 's-1', resident: { id: 'res-1', full_name: 'Arun' } },
-                      },
-                    ],
-                  },
-                ],
-              },
-            ],
-          })
-        }
+        const { url, method, headers, body } = await reqInfo(input, init)
         if (url.includes('/api/v1/dues')) {
-          return jsonResponse([{ resident_id: 'res-1', outstanding_paise: 850000, days_overdue: 0 }])
+          return jsonResponse([
+            {
+              resident_id: 'res-1',
+              full_name: 'Arun',
+              bed_label: '101-1',
+              outstanding_paise: 870000,
+              late_fee_paise: 20000,
+              days_overdue: 4,
+            },
+          ])
         }
         if (url.includes('/api/v1/payments') && method === 'POST') {
           postCount += 1
           postHeaders = headers
+          postBody = JSON.parse(body)
           return jsonResponse({ id: 'pay-1', whatsapp_url: 'https://wa.me/919000000001' })
         }
         return jsonResponse([])
@@ -216,34 +200,30 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
     )
 
     renderRoute(CARETAKER_ME, '/caretaker/s/collect')
-    await waitFor(() => expect(screen.getByTestId('pick-room-101')).toBeInTheDocument())
-    fireEvent.click(screen.getByTestId('pick-room-101'))
+    await waitFor(() => expect(screen.getByTestId('collect-person-res-1')).toBeInTheDocument())
+    expect(screen.getByTestId('collect-person-res-1')).toHaveTextContent('Arun')
+    expect(screen.getByTestId('collect-person-res-1')).toHaveTextContent('8,700')
+    fireEvent.click(screen.getByTestId('collect-person-res-1'))
 
-    await waitFor(() => expect(screen.getByTestId('pick-bed-b-1')).toBeInTheDocument())
-    fireEvent.click(screen.getByTestId('pick-bed-b-1'))
+    // The amount is fixed: what they owe, late fee shown on its own line. No number pad for money.
+    await waitFor(() => expect(screen.getByTestId('collect-how-step')).toBeInTheDocument())
+    expect(screen.getByTestId('collect-late-fee')).toHaveTextContent('200')
+    expect(screen.queryByTestId('collect-amount-next')).not.toBeInTheDocument()
 
-    await waitFor(() => expect(screen.getByTestId('collect-amount-next')).toBeInTheDocument())
-    fireEvent.click(screen.getByTestId('collect-amount-next'))
-
-    // Test QR 12-digit enforcement first
-    await waitFor(() => expect(screen.getByTestId('collect-method-upi')).toBeInTheDocument())
+    // QR needs the 12-digit UPI number
     fireEvent.click(screen.getByTestId('collect-method-upi'))
     await waitFor(() => expect(screen.getByTestId('collect-qr-confirm')).toBeDisabled())
     for (let i = 0; i < 11; i++) fireEvent.click(screen.getByTestId('utr-pad-1'))
     expect(screen.getByTestId('collect-qr-confirm')).toBeDisabled()
     fireEvent.click(screen.getByTestId('utr-pad-2'))
     expect(screen.getByTestId('collect-qr-confirm')).not.toBeDisabled()
-
-    // Go back to method and pay Cash
-    fireEvent.click(screen.getByTestId('simple-back-btn'))
     cleanup()
 
-    renderRoute(CARETAKER_ME, '/caretaker/s/collect')
-    await waitFor(() => expect(screen.getByTestId('pick-room-101')).toBeInTheDocument())
-    fireEvent.click(screen.getByTestId('pick-room-101'))
-    fireEvent.click(screen.getByTestId('pick-bed-b-1'))
-    fireEvent.click(screen.getByTestId('collect-amount-next'))
+    // From "Rent not paid", the Collect button opens straight on that person
+    renderRoute(CARETAKER_ME, '/caretaker/s/collect?resident=res-1')
+    await waitFor(() => expect(screen.getByTestId('collect-method-cash')).toBeInTheDocument())
     fireEvent.click(screen.getByTestId('collect-method-cash'))
+    expect(screen.getByTestId('collect-paid-label')).toHaveTextContent('8,700 paid')
 
     vi.useFakeTimers()
     const holdBtn = screen.getByTestId('collect-cash-confirm')
@@ -259,6 +239,7 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
     vi.useRealTimers()
 
     await waitFor(() => expect(postCount).toBe(1))
+    expect(postBody).toMatchObject({ resident_id: 'res-1', amount_paise: 870000, method: 'cash' })
     expect(postHeaders?.get('Idempotency-Key')).toBeTruthy()
     await waitFor(() => expect(screen.getByTestId('simple-whatsapp-link')).toBeInTheDocument())
   })
@@ -298,6 +279,8 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
     )
 
     renderRoute(CARETAKER_ME, '/caretaker/s/complaint')
+    await waitFor(() => expect(screen.getByTestId('complaint-none-open')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('complaint-new'))
     await waitFor(() => expect(screen.getByTestId('complaint-cat-water')).toBeInTheDocument())
     fireEvent.click(screen.getByTestId('complaint-cat-water'))
     await waitFor(() => expect(screen.getByTestId('pick-room-101')).toBeInTheDocument())
@@ -367,7 +350,7 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
           return jsonResponse([{ id: 'd-1', floor_rent_paise: 900000, requested_rent_paise: 800000, bed_label: '101-1' }])
         }
         if (url.includes('/api/v1/cash/balances')) {
-          return jsonResponse([{ user_id: 'ct-1', full_name: 'Ravi', balance_paise: 1200000 }])
+          return jsonResponse([{ user_id: 'ct-1', full_name: 'Ravi', in_hand_paise: 1200000 }])
         }
         if (url.includes('/api/v1/cash/handovers') && method === 'POST') {
           handoverBody = JSON.parse(body)
@@ -396,6 +379,7 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
     renderRoute(OWNER_ME, '/owner/s/cash')
     await waitFor(() => expect(screen.getByTestId('cash-caretaker-ct-1')).toBeInTheDocument())
     fireEvent.click(screen.getByTestId('cash-caretaker-ct-1'))
+    expect(screen.getByTestId('cash-take-label')).toHaveTextContent('12,000')
 
     vi.useFakeTimers()
     fireEvent.pointerDown(screen.getByTestId('cash-confirm'))
@@ -408,5 +392,205 @@ describe('SM-06 to SM-10 Simple Mode flows', () => {
     vi.useRealTimers()
 
     await waitFor(() => expect(handoverBody).toMatchObject({ caretaker_user_id: 'ct-1', amount_paise: 1200000 }))
+  })
+
+  test('Complaint: an open complaint is marked fixed with one hold', async () => {
+    let patched: { url: string; body: Record<string, unknown> } | null = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { url, method, body } = await reqInfo(input, init)
+        if (url.includes('/api/v1/complaints') && method === 'PATCH') {
+          patched = { url, body: JSON.parse(body) }
+          return jsonResponse({ id: 'cmp-9', status: 'resolved' })
+        }
+        if (url.includes('/api/v1/complaints')) {
+          return jsonResponse([
+            { id: 'cmp-9', category: 'water', room_label: '101', bed_label: null, title: 'No water', status: 'open' },
+            { id: 'cmp-8', category: 'wifi', room_label: '102', bed_label: null, title: 'WiFi', status: 'resolved' },
+          ])
+        }
+        return jsonResponse([])
+      }),
+    )
+
+    renderRoute(CARETAKER_ME, '/caretaker/s/complaint')
+    await waitFor(() => expect(screen.getByTestId('complaint-open-cmp-9')).toBeInTheDocument())
+    expect(screen.queryByTestId('complaint-open-cmp-8')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('complaint-fix-cmp-9'))
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(screen.getByTestId('complaint-fix-confirm'))
+    await act(async () => {
+      vi.advanceTimersByTime(1000)
+    })
+    vi.useRealTimers()
+
+    await waitFor(() => expect(patched).not.toBeNull())
+    expect(patched!.url).toContain('/api/v1/complaints/cmp-9')
+    expect(patched!.body).toEqual({ status: 'resolved', resolution_note: 'Fixed' })
+  })
+
+  test('My cash shows what the caretaker holds and that it goes to the owner', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { url } = await reqInfo(input, init)
+        if (url.includes('/api/v1/cash/ledger')) {
+          return jsonResponse({
+            user_id: 'user-ct',
+            full_name: 'Ravi Kumar',
+            in_hand_paise: 400000,
+            entries: [
+              {
+                entry_at: '2026-12-03T10:00:00+05:30',
+                type: 'payment',
+                id: 'p-1',
+                property_name: 'Main PG',
+                description: 'Arun',
+                notes: null,
+                amount_paise: 850000,
+                voided: false,
+                balance_paise: 400000,
+              },
+              {
+                entry_at: '2026-12-02T10:00:00+05:30',
+                type: 'handover',
+                id: 'h-1',
+                property_name: null,
+                description: 'Given to Meera',
+                notes: null,
+                amount_paise: -450000,
+                voided: false,
+                balance_paise: -450000,
+              },
+            ],
+          })
+        }
+        return jsonResponse([])
+      }),
+    )
+
+    renderRoute(CARETAKER_ME, '/caretaker/s/mycash')
+    await waitFor(() => expect(screen.getByTestId('my-cash-amount')).toHaveTextContent('4,000'))
+    expect(screen.getByTestId('my-cash-give-owner')).toHaveTextContent('Give to the owner')
+    expect(screen.getByTestId('my-cash-entries')).toHaveTextContent('Arun')
+    expect(screen.getByTestId('my-cash-entries')).toHaveTextContent('Given to Meera')
+  })
+
+  test('the owner has no Collect or Expense screens in Simple Mode', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => jsonResponse([])))
+    renderRoute(OWNER_ME, '/owner/s/collect')
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50))
+    })
+    expect(screen.queryByTestId('collect-pick')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('collect-nobody-owes')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('collect-nobody-owes')).not.toBeInTheDocument()
+  })
+
+  test('New people: pick a bed, the fixed charges show, hold to check in today', async () => {
+    let approved: Record<string, unknown> | null = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { url, method, body } = await reqInfo(input, init)
+        if (url.includes('/approve') && method === 'POST') {
+          approved = JSON.parse(body)
+          return jsonResponse({ resident_id: 'res-9', stay_id: 'st-9' })
+        }
+        if (url.includes('/api/v1/onboarding-requests/req-1')) {
+          const withBed = url.includes('bed_id=b-2')
+          return jsonResponse({
+            id: 'req-1',
+            property_id: 'prop-1',
+            full_name: 'Suresh',
+            selfie_url: 'https://s3.example/selfie.jpg',
+            owner_must_approve: false,
+            suggested: {
+              rent_paise: withBed ? 850000 : null,
+              deposit_paise: 1700000,
+              maintenance_charge_paise: 50000,
+              first_month_rent_paise: null,
+            },
+          })
+        }
+        if (url.includes('/api/v1/onboarding-requests')) {
+          return jsonResponse([{ id: 'req-1', full_name: 'Suresh', owner_must_approve: false }])
+        }
+        if (url.includes('/bed-board')) {
+          return jsonResponse({
+            property: { id: 'prop-1', name: 'Main PG' },
+            rooms: [
+              {
+                id: 'r-1',
+                label: '101',
+                beds: [
+                  { id: 'b-1', label: 'A', status: 'occupied', is_active: true, stay: null },
+                  { id: 'b-2', label: 'B', status: 'vacant', is_active: true, stay: null },
+                ],
+              },
+            ],
+          })
+        }
+        return jsonResponse([])
+      }),
+    )
+
+    renderRoute(CARETAKER_ME, '/caretaker/s/waiting')
+    await waitFor(() => expect(screen.getByTestId('waiting-person-req-1')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('waiting-person-req-1'))
+    await waitFor(() => expect(screen.getByTestId('waiting-check-in')).not.toBeDisabled())
+    expect(screen.getByTestId('waiting-selfie')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('waiting-check-in'))
+
+    await waitFor(() => expect(screen.getByTestId('pick-bed-b-2')).toBeInTheDocument())
+    expect(screen.queryByTestId('pick-bed-b-1')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('pick-bed-b-2'))
+
+    await waitFor(() => expect(screen.getByTestId('waiting-rent')).toHaveTextContent('8,500'))
+    expect(screen.getByTestId('waiting-deposit')).toHaveTextContent('17,000')
+    expect(screen.getByTestId('waiting-maintenance')).toHaveTextContent('500')
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(screen.getByTestId('waiting-confirm'))
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    await act(async () => {
+      vi.advanceTimersByTime(5000)
+    })
+    vi.useRealTimers()
+
+    await waitFor(() => expect(approved).not.toBeNull())
+    expect(approved).toMatchObject({
+      bed_id: 'b-2',
+      stay_type: 'monthly',
+      rent_paise: 850000,
+      deposit_paise: 1700000,
+      maintenance_charge_paise: 50000,
+      check_in_date: isoDaysFromToday(0),
+    })
+  })
+
+  test('New people: where the owner approves, the caretaker sees that instead of Check in', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const { url } = await reqInfo(input, init)
+        if (url.includes('/api/v1/onboarding-requests/req-1')) {
+          return jsonResponse({ id: 'req-1', property_id: 'prop-1', full_name: 'Suresh', owner_must_approve: true })
+        }
+        if (url.includes('/api/v1/onboarding-requests')) {
+          return jsonResponse([{ id: 'req-1', full_name: 'Suresh', owner_must_approve: true }])
+        }
+        return jsonResponse([])
+      }),
+    )
+    renderRoute(CARETAKER_ME, '/caretaker/s/waiting')
+    await waitFor(() => expect(screen.getByTestId('waiting-person-req-1')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('waiting-person-req-1'))
+    expect(screen.getByTestId('waiting-owner-approves')).toBeInTheDocument()
+    expect(screen.queryByTestId('waiting-check-in')).not.toBeInTheDocument()
   })
 })
