@@ -5,6 +5,8 @@ import { usePendingApprovalsCount } from '@/features/approvals/useDiscountReques
 import { useAuth } from '@/features/auth/AuthContext'
 import { usePendingOnboardingCount } from '@/features/checkins/useCheckins'
 import { DiscountDecisionAlerts } from '@/features/approvals/DiscountDecisionAlerts'
+import { SimpleShell } from '@/features/simple/SimpleShell'
+import { useSimpleMode } from '@/features/simple/simpleMode'
 
 export function RoleRedirect() {
   const { session, membership } = useAuth()
@@ -22,6 +24,7 @@ export function OwnerLayoutRoute() {
   const { session, membership, logout } = useAuth()
   const navigate = useNavigate()
   const approvalsCount = usePendingApprovalsCount()
+  const { isSimpleMode } = useSimpleMode()
 
   if (!session) {
     return <Navigate to="/login" replace />
@@ -31,6 +34,14 @@ export function OwnerLayoutRoute() {
   }
   if (membership.role !== 'owner') {
     return <Navigate to="/caretaker" replace />
+  }
+
+  if (isSimpleMode) {
+    return (
+      <SimpleShell>
+        <Outlet />
+      </SimpleShell>
+    )
   }
 
   const switchOrg = session.me.memberships.length > 1 ? () => navigate('/select-org') : undefined
@@ -52,6 +63,7 @@ export function CaretakerLayoutRoute() {
   const { session, membership, logout } = useAuth()
   const navigate = useNavigate()
   const checkInsCount = usePendingOnboardingCount()
+  const { isSimpleMode } = useSimpleMode()
 
   if (!session) {
     return <Navigate to="/login" replace />
@@ -61,6 +73,14 @@ export function CaretakerLayoutRoute() {
   }
   if (membership.role !== 'caretaker') {
     return <Navigate to="/owner" replace />
+  }
+
+  if (isSimpleMode) {
+    return (
+      <SimpleShell>
+        <Outlet />
+      </SimpleShell>
+    )
   }
 
   const switchOrg = session.me.memberships.length > 1 ? () => navigate('/select-org') : undefined

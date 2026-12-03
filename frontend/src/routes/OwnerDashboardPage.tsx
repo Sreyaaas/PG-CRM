@@ -47,6 +47,7 @@ import { SetupChecklist } from '@/features/home/SetupChecklist'
 import { TodayAtDeskCard } from '@/features/home/TodayAtDeskCard'
 import { SearchBar } from '@/features/search/GlobalSearch'
 import { LatestActivityLine, OwnerQuickLinks } from '@/features/home/QuickLinks'
+import { SimpleToggle } from '@/features/simple/SimpleToggle'
 
 export function OwnerDashboardPage({
   section = 'Today',
@@ -146,6 +147,8 @@ export function OwnerDashboardPage({
           ) : undefined
         }
       />
+
+      {isHome && <SimpleToggle />}
 
       {isHome && <SearchBar />}
 

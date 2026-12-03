@@ -1,0 +1,64 @@
+/* Simple Mode colour tokens (section 3.8) — always paired with shapes */
+:root {
+  --sm-bed-empty: #16a34a;
+  --sm-bed-empty-bg: #dcfce7;
+  --sm-bed-occupied: #2563eb;
+  --sm-bed-occupied-bg: #dbeafe;
+  --sm-bed-leaving: #ea580c;
+  --sm-bed-leaving-bg: #ffedd5;
+  --sm-bed-booked: #9333ea;
+  --sm-bed-booked-bg: #f3e8ff;
+  --sm-money-due: #dc2626;
+  --sm-money-due-bg: #fee2e2;
+  --sm-ok: #16a34a;
+  --sm-ok-bg: #dcfce7;
+  --sm-cancel: #dc2626;
+  --sm-cancel-bg: #fee2e2;
+  --sm-whatsapp: #16a34a;
+  --sm-whatsapp-bg: #dcfce7;
+  --sm-practice: #ca8a04;
+  --sm-practice-bg: #fef9c3;
+  --sm-neutral: #475569;
+  --sm-neutral-bg: #f1f5f9;
+}
+
+[data-theme='dark'] {
+  --sm-bed-empty: #4ade80;
+  --sm-bed-empty-bg: #14532d;
+  --sm-bed-occupied: #60a5fa;
+  --sm-bed-occupied-bg: #1e3a8a;
+  --sm-bed-leaving: #fb923c;
+  --sm-bed-leaving-bg: #7c2d12;
+  --sm-bed-booked: #c084fc;
+  --sm-bed-booked-bg: #581c87;
+  --sm-money-due: #f87171;
+  --sm-money-due-bg: #7f1d1d;
+  --sm-ok: #4ade80;
+  --sm-ok-bg: #14532d;
+  --sm-cancel: #f87171;
+  --sm-cancel-bg: #7f1d1d;
+  --sm-whatsapp: #4ade80;
+  --sm-whatsapp-bg: #14532d;
+  --sm-practice: #facc15;
+  --sm-practice-bg: #713f12;
+  --sm-neutral: #cbd5e1;
+  --sm-neutral-bg: #1e293b;
+}
+
+.sm-amount {
+  font-size: clamp(2.5rem, 10vw, 3.25rem);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.sm-room-number {
+  font-size: clamp(2rem, 8vw, 2.5rem);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.sm-tabular {
+  font-variant-numeric: tabular-nums;
+}

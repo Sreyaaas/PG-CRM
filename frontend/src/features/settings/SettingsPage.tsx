@@ -41,6 +41,7 @@ import {
 import { useInstallPrompt } from './installPrompt'
 import { AppVersionCard } from './AppVersionCard'
 import { NotificationsCard } from '@/features/notifications/NotificationsCard'
+import { SimpleModeSettingsCard } from '@/features/simple/SimpleModeSettingsCard'
 
 const APP_VERSION = '1.0.0'
 
@@ -586,6 +587,9 @@ export function SettingsPage() {
       {isOwner && <OwnerUpiQrSection />}
       {isOwner && <MessageTemplatesCard />}
       {isOwner && <OwnerOrgCard orgName={membership?.organization_name} />}
+
+      {/* Simple Mode */}
+      <SimpleModeSettingsCard />
 
       {/* Log out */}
       <div>

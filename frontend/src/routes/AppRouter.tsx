@@ -35,6 +35,27 @@ import { ExpensesPage } from '@/features/expenses/ExpensesPage'
 import { LogExpensePage } from '@/features/expenses/LogExpensePage'
 import { SettlementPage } from '@/features/settlement/SettlementPage'
 import { ActivityPage } from '@/features/activity/ActivityPage'
+import { SimpleHome } from '@/features/simple/SimpleHome'
+import { useSimpleMode } from '@/features/simple/simpleMode'
+import { Approvals as SimpleApprovals } from '@/features/simple/flows/Approvals'
+import { CollectRent as SimpleCollectRent } from '@/features/simple/flows/CollectRent'
+import { Complaint as SimpleComplaint } from '@/features/simple/flows/Complaint'
+import { EmptyBeds as SimpleEmptyBeds } from '@/features/simple/flows/EmptyBeds'
+import { Expense as SimpleExpense } from '@/features/simple/flows/Expense'
+import { Leaving as SimpleLeaving } from '@/features/simple/flows/Leaving'
+import { MoneyDue as SimpleMoneyDue } from '@/features/simple/flows/MoneyDue'
+import { PeopleWaiting as SimplePeopleWaiting } from '@/features/simple/flows/PeopleWaiting'
+import { TakeCash as SimpleTakeCash } from '@/features/simple/flows/TakeCash'
+
+function OwnerIndexRoute() {
+  const { isSimpleMode } = useSimpleMode()
+  return isSimpleMode ? <SimpleHome /> : <OwnerDashboardPage section="Today" />
+}
+
+function CaretakerIndexRoute() {
+  const { isSimpleMode } = useSimpleMode()
+  return isSimpleMode ? <SimpleHome /> : <CaretakerHomePage section="Home" />
+}
 
 export function AppRouter() {
   return (
@@ -49,7 +70,16 @@ export function AppRouter() {
       <Route path="/dev/ui" element={<DevUiPage />} />
 
       <Route path="/owner" element={<OwnerLayoutRoute />}>
-        <Route index element={<OwnerDashboardPage section="Today" />} />
+        <Route index element={<OwnerIndexRoute />} />
+        <Route path="s/beds" element={<SimpleEmptyBeds />} />
+        <Route path="s/leaving" element={<SimpleLeaving />} />
+        <Route path="s/due" element={<SimpleMoneyDue />} />
+        <Route path="s/collect" element={<SimpleCollectRent />} />
+        <Route path="s/complaint" element={<SimpleComplaint />} />
+        <Route path="s/expense" element={<SimpleExpense />} />
+        <Route path="s/waiting" element={<SimplePeopleWaiting />} />
+        <Route path="s/approvals" element={<SimpleApprovals />} />
+        <Route path="s/cash" element={<SimpleTakeCash />} />
         <Route path="approvals" element={<ApprovalsPage />} />
         <Route path="check-ins" element={<CheckInsPage />} />
         <Route path="complaints" element={<ComplaintsPage />} />
@@ -79,7 +109,14 @@ export function AppRouter() {
       </Route>
 
       <Route path="/caretaker" element={<CaretakerLayoutRoute />}>
-        <Route index element={<CaretakerHomePage section="Home" />} />
+        <Route index element={<CaretakerIndexRoute />} />
+        <Route path="s/beds" element={<SimpleEmptyBeds />} />
+        <Route path="s/leaving" element={<SimpleLeaving />} />
+        <Route path="s/due" element={<SimpleMoneyDue />} />
+        <Route path="s/collect" element={<SimpleCollectRent />} />
+        <Route path="s/complaint" element={<SimpleComplaint />} />
+        <Route path="s/expense" element={<SimpleExpense />} />
+        <Route path="s/waiting" element={<SimplePeopleWaiting />} />
         <Route path="beds" element={<BedBoardPage />} />
         <Route path="residents" element={<ResidentsPage />} />
         <Route path="residents/:residentId" element={<ResidentDetailPage />} />

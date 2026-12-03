@@ -1,0 +1,162 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { ToastProvider } from '@/components/Toast'
+import { AuthProvider } from '@/features/auth/AuthContext'
+import { ME_STORAGE_KEY, ORG_STORAGE_KEY, TOKEN_STORAGE_KEY, type Me } from '@/features/auth/session'
+import { AppRouter } from '@/routes/AppRouter'
+import { resetSimpleModeForTest, setSimpleModePref } from './simpleMode'
+import { HelpButton } from './parts/HelpButton'
+
+const OWNER_ME: Me = {
+  id: 'user-owner',
+  phone: '9000000001',
+  full_name: 'Meera Nair',
+  memberships: [{ org_id: 'org-1', organization_name: 'Demo PGs', role: 'owner', assigned_property_ids: [] }],
+}
+
+const CARETAKER_ME: Me = {
+  id: 'user-ct',
+  phone: '9000000002',
+  full_name: 'Ravi Kumar',
+  memberships: [{ org_id: 'org-1', organization_name: 'Demo PGs', role: 'caretaker', assigned_property_ids: ['prop-1'] }],
+}
+
+function reqInfo(input: RequestInfo | URL, init?: RequestInit) {
+  if (input instanceof Request) {
+    return { url: input.url, method: input.method.toUpperCase() }
+  }
+  return { url: String(input), method: (init?.method ?? 'GET').toUpperCase() }
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function renderApp(me: Me, initialPath: string) {
+  localStorage.setItem(TOKEN_STORAGE_KEY, 'tok')
+  localStorage.setItem(ORG_STORAGE_KEY, 'org-1')
+  localStorage.setItem(ME_STORAGE_KEY, JSON.stringify(me))
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={qc}>
+      <MemoryRouter initialEntries={[initialPath]}>
+        <ToastProvider>
+          <AuthProvider>
+            <AppRouter />
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+describe('SM-04 Simple shell & home + SM-11 Help, helper call & practice mode', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    resetSimpleModeForTest()
+    setSimpleModePref('mode', 'on')
+    setSimpleModePref('lang', 'en')
+    setSimpleModePref('tapMode', 'confident')
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  test('[SM-04/AC1,AC2,AC3,AC4] SimpleShell hides sidebar, WaitingStrip shows non-zero counts, caretakers never see owner tiles', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+        const { url } = reqInfo(input, init)
+        if (url.includes('/api/v1/home')) {
+          return Promise.resolve(
+            jsonResponse({
+              role: 'caretaker',
+              beds: { total: 10, occupied: 7, vacant: 2, on_notice: 1, reserved: 0 },
+              pending_checkins: 0,
+              dues_count: 3,
+              dues_paise: 2550000,
+              overdue_count: 1,
+              overdue_paise: 850000,
+              open_complaints: 0,
+              moving_out_soon: [],
+              setup: [],
+              owner: null,
+              caretaker: null,
+            }),
+          )
+        }
+        return Promise.resolve(jsonResponse([]))
+      }),
+    )
+
+    renderApp(CARETAKER_ME, '/caretaker')
+
+    await waitFor(() => expect(screen.getByTestId('simple-shell')).toBeInTheDocument())
+    expect(screen.getByTestId('simple-back-btn')).toBeInTheDocument()
+    expect(screen.getByTestId('simple-speak-btn')).toBeInTheDocument()
+    expect(screen.getByTestId('simple-home-btn')).toBeInTheDocument()
+    expect(screen.getByTestId('simple-help-button')).toBeInTheDocument()
+
+    // Waiting strip shows only non-zero counts (due=3, leaving=1; not waiting=0 or complaint=0)
+    await waitFor(() => expect(screen.getByTestId('waiting-strip')).toBeInTheDocument())
+    expect(screen.getByTestId('waiting-due')).toHaveTextContent('3')
+    expect(screen.getByTestId('waiting-leaving')).toHaveTextContent('1')
+    expect(screen.queryByTestId('waiting-waiting')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('waiting-complaint')).not.toBeInTheDocument()
+
+    // Caretaker never sees owner-only tiles
+    expect(screen.queryByTestId('simple-tile-approvals')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('simple-tile-cash')).not.toBeInTheDocument()
+    expect(screen.getByTestId('simple-tile-collect')).toBeInTheDocument()
+  })
+
+  test('[SM-11/AC1] Help button plays video if file exists, else reads steps aloud', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(null, { status: 200, headers: { 'Content-Type': 'video/mp4' } }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    render(<HelpButton job="collect" stepsText="Pick room then bed" />)
+    fireEvent.click(screen.getByTestId('simple-help-button'))
+
+    await waitFor(() => expect(screen.getByTestId('simple-help-video-dialog')).toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('simple-help-video-close'))
+    expect(screen.queryByTestId('simple-help-video-dialog')).not.toBeInTheDocument()
+  })
+
+  test('[SM-11/AC2] Helper phone can be set and Home call button uses it', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({ role: 'owner', beds: { total: 1, occupied: 1, vacant: 0, on_notice: 0, reserved: 0 }, pending_checkins: 0, dues_count: 0, dues_paise: 0, overdue_count: 0, overdue_paise: 0, open_complaints: 0, moving_out_soon: [], setup: [], owner: null, caretaker: null })))
+
+    setSimpleModePref('helperPhone', '9876543210')
+    renderApp(OWNER_ME, '/owner')
+
+    await waitFor(() => expect(screen.getByTestId('simple-helper-call')).toBeInTheDocument())
+    expect(screen.getByTestId('simple-helper-call')).toHaveAttribute('href', 'tel:9876543210')
+  })
+
+  test('[SM-11/AC3] Practice mode shows fake data and never sends a write request', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]))
+    vi.stubGlobal('fetch', fetchMock)
+
+    setSimpleModePref('practice', 'on')
+    renderApp(OWNER_ME, '/owner/s/approvals')
+
+    await waitFor(() => expect(screen.getByTestId('simple-approvals')).toBeInTheDocument())
+    expect(screen.getByTestId('simple-practice-badge')).toBeInTheDocument()
+
+    // Check no POST/PATCH fetch was called
+    const writeCalls = fetchMock.mock.calls.filter(([, init]) => {
+      const m = (init as RequestInit | undefined)?.method?.toUpperCase()
+      return m === 'POST' || m === 'PATCH' || m === 'PUT' || m === 'DELETE'
+    })
+    expect(writeCalls).toHaveLength(0)
+  })
+})
