@@ -23,9 +23,12 @@ export function useSimpleBoards() {
     for (const b of PRACTICE_BEDS) {
       let room = roomsMap.get(b.room_label)
       if (!room) {
+        const leadingDigit = Number.parseInt(b.room_label.charAt(0), 10)
+        const floor = Number.isFinite(leadingDigit) ? leadingDigit : 0
         room = {
           id: `p-room-${b.room_label}`,
           label: b.room_label,
+          floor,
           beds: [],
         } as unknown as BoardRoom
         roomsMap.set(b.room_label, room)

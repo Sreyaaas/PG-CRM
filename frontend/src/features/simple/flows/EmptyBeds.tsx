@@ -41,11 +41,14 @@ export function EmptyBeds() {
   const base = membership?.role === 'owner' ? '/owner' : '/caretaker'
   const { properties, boards, isLoading } = useSimpleBoards()
   const [selectedBuilding, setSelectedBuilding] = useState<BuildingOption | null>(null)
+  const [selectedFloor, setSelectedFloor] = useState<number | null>(null)
   const [selectedRoomLabel, setSelectedRoomLabel] = useState<string | null>(null)
   const [page, setPage] = useState(0)
   const [joinBed, setJoinBed] = useState<string | null>(null)
   const { prefs } = useSimpleMode()
   const lang = prefs.lang ?? 'en'
+
+  const base = membership?.role === 'owner' ? '/owner' : '/caretaker'
 
   const activeBoard = selectedBuilding
     ? boards.find((b) => b.property.id === selectedBuilding.id)
@@ -74,6 +77,14 @@ export function EmptyBeds() {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4">
         <Pic id="bed-empty" size="xl" />
+        <button
+          type="button"
+          data-testid="empty-beds-home"
+          onClick={() => navigate(base)}
+          className="flex min-h-16 items-center justify-center rounded-2xl border-2 border-line bg-surface px-6 shadow-sm active:scale-95"
+        >
+          <Pic id="home" size="md" />
+        </button>
       </div>
     )
   }
@@ -105,6 +116,7 @@ export function EmptyBeds() {
         <div className="my-auto grid min-h-0 grid-cols-2 gap-3 overflow-y-auto">
           {beds.map((b) => {
             const pic = STATUS_PIC[b.status] ?? 'bed-empty'
+<<<<<<< HEAD
             const tenant = b.stay?.resident ?? null
             const body = (
               <>
@@ -166,13 +178,14 @@ export function EmptyBeds() {
     )
   }
 
-  const rooms = activeBoard.rooms
+  const floors = Array.from(new Set(activeBoard.rooms.map((r) => r.floor ?? 0))).sort((a, b) => a - b)
+  const activeFloor = selectedFloor !== null && floors.includes(selectedFloor) ? selectedFloor : floors[0]
+  const rooms = activeBoard.rooms.filter((r) => (r.floor ?? 0) === activeFloor)
   const totalPages = Math.max(1, Math.ceil(rooms.length / PAGE_SIZE))
   const slice = rooms.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)
 
   return (
-    <div data-testid="simple-empty-beds" className="flex flex-1 flex-col justify-between gap-4">
-      {/* Which building these rooms are in; tap it to pick another. */}
+    <div data-testid="simple-empty-beds" className="flex flex-1 flex-col justify-between gap-3">
       {selectedBuilding && properties.length > 1 && (
         <button
           type="button"
@@ -187,6 +200,33 @@ export function EmptyBeds() {
           <span className="max-w-[14rem] truncate text-lg font-semibold text-ink">{selectedBuilding.name}</span>
         </button>
       )}
+      {floors.length > 1 && (
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto pb-1" data-testid="floor-tabs">
+          {floors.map((f) => {
+            const isSelected = f === activeFloor
+            return (
+              <button
+                key={f}
+                type="button"
+                data-testid={`floor-tab-${f}`}
+                aria-pressed={isSelected}
+                onClick={() => {
+                  setSelectedFloor(f)
+                  setPage(0)
+                }}
+                className={`flex min-h-12 min-w-16 shrink-0 items-center justify-center rounded-2xl border-2 px-4 text-lg font-extrabold transition active:scale-95 ${
+                  isSelected
+                    ? 'border-ink bg-ink text-surface shadow-sm'
+                    : 'border-line bg-surface text-ink'
+                }`}
+              >
+                {f === 0 ? 'G' : `F${f}`}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       <div className="my-auto grid grid-cols-2 gap-3">
         {slice.map((room) => {
           const activeBeds = (room.beds ?? []).filter((b) => b.is_active)
