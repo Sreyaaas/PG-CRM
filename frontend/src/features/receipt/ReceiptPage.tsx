@@ -75,7 +75,7 @@ export function ReceiptPage() {
       <Card>
         <CardBody className="flex flex-col gap-2 py-8 text-center">
           <h1 className="text-[18px] font-semibold text-ink">
-            {notFound ? 'This link is invalid or expired.' : 'Unable to load this page'}
+            {notFound ? 'This link is not valid. Check that the whole link was copied.' : 'Unable to load this page'}
           </h1>
           <p className="text-[14px] text-muted">
             {notFound

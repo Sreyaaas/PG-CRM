@@ -25,7 +25,8 @@ _SELECT = """
   SELECT s.id, s.property_id, s.resident_id, r.full_name AS resident_name, s.bed_id, b.label AS bed_label,
          rm.label AS room_label, s.stay_type::text AS stay_type, s.status::text AS status, s.rent_paise,
          s.deposit_paise, s.check_in_date, s.notice_given_on, s.expected_vacate_date, s.actual_vacate_date,
-         s.discount_request_id, s.created_at, s.updated_at
+         s.discount_request_id, s.created_at, s.updated_at,
+         EXISTS (SELECT 1 FROM exit_settlements es WHERE es.stay_id = s.id) AS settled
     FROM stays s
     JOIN residents r ON r.id = s.resident_id
     JOIN beds b ON b.id = s.bed_id

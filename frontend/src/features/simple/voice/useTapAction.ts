@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSimpleMode } from '../simpleMode'
-import { speak, type PhraseKey } from './speak'
+import { speak, useHasVoice, type PhraseKey } from './speak'
 
 const LEARNING_WINDOW_MS = 3000
 
 /**
  * Learning mode: first tap highlights + speaks; second tap within 3 s runs `onAction`.
  * Confident mode: single tap runs `onAction` immediately.
+ * No voice on this phone for the language: the first tap would say nothing, so it runs `onAction` at once.
  */
 export function useTapAction(
   phraseKey: PhraseKey,
@@ -14,6 +15,7 @@ export function useTapAction(
   vars?: Record<string, string | number>,
 ) {
   const { prefs } = useSimpleMode()
+  const hasVoice = useHasVoice(prefs.lang ?? 'en')
   const [primed, setPrimed] = useState(false)
   const timerRef = useRef<number | null>(null)
 
@@ -27,7 +29,7 @@ export function useTapAction(
   useEffect(() => clearTimer, [])
 
   const handleTap = () => {
-    if (prefs.tapMode === 'confident') {
+    if (prefs.tapMode === 'confident' || !hasVoice) {
       onAction()
       return
     }

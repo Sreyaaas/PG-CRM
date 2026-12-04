@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { ToastProvider } from '@/components/Toast'
@@ -7,7 +7,6 @@ import { AuthProvider } from '@/features/auth/AuthContext'
 import { ME_STORAGE_KEY, ORG_STORAGE_KEY, TOKEN_STORAGE_KEY, type Me } from '@/features/auth/session'
 import { AppRouter } from '@/routes/AppRouter'
 import { resetSimpleModeForTest, setSimpleModePref } from './simpleMode'
-import { HelpButton } from './parts/HelpButton'
 
 const OWNER_ME: Me = {
   id: 'user-owner',
@@ -104,7 +103,7 @@ describe('SM-04 Simple shell & home + SM-11 Help, helper call & practice mode', 
     expect(screen.getByTestId('simple-back-btn')).toBeInTheDocument()
     expect(screen.getByTestId('simple-speak-btn')).toBeInTheDocument()
     expect(screen.getByTestId('simple-home-btn')).toBeInTheDocument()
-    expect(screen.getByTestId('simple-help-button')).toBeInTheDocument()
+    expect(screen.queryByTestId('simple-help-button')).not.toBeInTheDocument()
 
     // Waiting strip shows only non-zero counts (due=3, leaving=1; not waiting=0 or complaint=0)
     await waitFor(() => expect(screen.getByTestId('waiting-strip')).toBeInTheDocument())
@@ -164,20 +163,6 @@ describe('SM-04 Simple shell & home + SM-11 Help, helper call & practice mode', 
     expect(screen.getByTestId('simple-role-badge')).toHaveTextContent('Owner')
     // The cash caretakers are holding for the owner, under the rent still due
     expect(screen.getByTestId('simple-owner-cash')).toHaveTextContent('4,100')
-  })
-
-  test('[SM-11/AC1] Help button plays video if file exists, else reads steps aloud', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(null, { status: 200, headers: { 'Content-Type': 'video/mp4' } }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-
-    render(<HelpButton job="collect" stepsText="Pick room then bed" />)
-    fireEvent.click(screen.getByTestId('simple-help-button'))
-
-    await waitFor(() => expect(screen.getByTestId('simple-help-video-dialog')).toBeInTheDocument())
-    fireEvent.click(screen.getByTestId('simple-help-video-close'))
-    expect(screen.queryByTestId('simple-help-video-dialog')).not.toBeInTheDocument()
   })
 
   test('[SM-11/AC2] Helper phone can be set and Home call button uses it', async () => {

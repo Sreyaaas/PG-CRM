@@ -110,6 +110,7 @@ describe('SM-03 Voice', () => {
 
   test('[SM-03/AC5] learning mode needs two taps within 3 s; confident mode acts on one tap', () => {
     vi.useFakeTimers()
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [{ lang: 'en-IN', name: 'English India' }], cancel: vi.fn(), speak: vi.fn() })
     const onAction = vi.fn()
     setSimpleModePref('tapMode', 'learning')
 
@@ -129,5 +130,16 @@ describe('SM-03 Voice', () => {
     })
     fireEvent.click(btn)
     expect(onAction).toHaveBeenCalledTimes(2)
+  })
+  test('with no voice on the phone for the language, one tap acts and nothing is outlined', () => {
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [{ lang: 'en-US', name: 'US' }], cancel: vi.fn(), speak: vi.fn() })
+    setSimpleModePref('lang', 'kn')
+    setSimpleModePref('tapMode', 'learning')
+    const onAction = vi.fn()
+    render(<TapProbe onAction={onAction} />)
+    const btn = screen.getByTestId('probe')
+    fireEvent.click(btn)
+    expect(onAction).toHaveBeenCalledTimes(1)
+    expect(btn.dataset.primed).toBe('false')
   })
 })

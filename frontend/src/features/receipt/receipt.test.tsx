@@ -157,10 +157,10 @@ describe('FE-32 public receipt', () => {
     expect(hero.className).toContain('text-danger-ink')
   })
 
-  test('[FE-32/AC4] invalid token shows the invalid or expired message', async () => {
+  test('[FE-32/AC4] invalid token says the link is not valid', async () => {
     mockDoc(null, 404)
     renderReceipt('nope')
-    expect(await screen.findByText('This link is invalid or expired.')).toBeInTheDocument()
+    expect(await screen.findByText('This link is not valid. Check that the whole link was copied.')).toBeInTheDocument()
   })
 
   test('[FE-32/AC5] page is noindex, sends no auth and loads no third-party scripts', async () => {

@@ -710,6 +710,9 @@ class Stay(BaseModel):
     expected_vacate_date: date | None = Field(description="Last day: from the notice rule, or a short stay's check-out")
     actual_vacate_date: date | None
     discount_request_id: UUID | None
+    settled: bool = Field(
+        default=False, description="The deposit has been settled (exit settlement recorded); seen by the owner"
+    )
     created_at: datetime
     updated_at: datetime
 

@@ -4629,6 +4629,12 @@ export interface components {
             /** Discount Request Id */
             discount_request_id: string | null;
             /**
+             * Settled
+             * @description The deposit has been settled (exit settlement recorded); seen by the owner
+             * @default false
+             */
+            settled: boolean;
+            /**
              * Created At
              * Format: date-time
              */

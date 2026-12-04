@@ -1,7 +1,5 @@
-import { useQuery } from '@tanstack/react-query'
 import { Banknote, MessageCircle, Receipt, Smartphone } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { apiClient } from '@/api/client'
 import { Money } from '@/components/Money'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -9,39 +7,12 @@ import { Card, CardHeader, CardList } from '@/components/ui/card'
 import { EmptyState, ListRow, LoadingRows, Notice, PageHeader, StatTile } from '@/components/ui/misc'
 import { useAuth } from '@/features/auth/AuthContext'
 import { formatINR } from '@/lib/money'
-import { useCashLedger } from './useCash'
+import { useCashLedger, useMyDay } from './useCash'
 
-const IST_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' })
 const IST_LONG = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long' })
 const IST_TIME = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })
 
 const METHOD: Record<string, string> = { cash: 'Cash', upi: 'UPI', bank_transfer: 'Bank transfer' }
-
-/** Today's payments and expenses by the signed-in caretaker (void ones left out). */
-function useMyDay(orgId: string, userId: string | undefined) {
-  const today = IST_DAY.format(new Date())
-  const payments = useQuery({
-    queryKey: ['day-close', orgId, today, 'payments'],
-    enabled: Boolean(orgId && userId),
-    queryFn: async () => {
-      const { data } = await apiClient.GET('/api/v1/payments', {
-        params: { query: { from: today, to: today, voided: false }, header: { 'x-org-id': orgId } },
-      })
-      return (data ?? []).filter((p) => p.received_by === userId)
-    },
-  })
-  const expenses = useQuery({
-    queryKey: ['day-close', orgId, today, 'expenses'],
-    enabled: Boolean(orgId && userId),
-    queryFn: async () => {
-      const { data } = await apiClient.GET('/api/v1/expenses', {
-        params: { query: { from: today, to: today, voided: false }, header: { 'x-org-id': orgId } },
-      })
-      return (data ?? []).filter((e) => e.created_by === userId)
-    },
-  })
-  return { payments, expenses }
-}
 
 /**
  * End-of-day close for the caretaker (threat #1): what came in today, what went out of their cash, and how much

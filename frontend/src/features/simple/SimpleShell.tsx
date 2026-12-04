@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { VolumeX } from 'lucide-react'
 import { useAuth } from '@/features/auth/AuthContext'
 import { ExitConfirm } from './parts/ExitConfirm'
-import { HelpButton } from './parts/HelpButton'
 import { Pic } from './pics/Pic'
 import { SimpleToggle } from './SimpleToggle'
 import { useSimpleMode } from './simpleMode'
@@ -15,19 +14,39 @@ import './simple.css'
 
 export interface SimpleShellProps {
   children: ReactNode
-  /** Phrase spoken when tapping the top-right 🔊 button */
-  speakKey?: PhraseKey
-  /** Job key for the ? help button */
-  helpJob?: string
-  helpSteps?: string
 }
 
-export function SimpleShell({
-  children,
-  speakKey = 'home',
-  helpJob = 'home',
-  helpSteps,
-}: SimpleShellProps) {
+/** What the 🔊 button says on each screen: the name of the job the owner is in (`/owner/s/<job>/...`). */
+const SCREEN_PHRASE: Record<string, PhraseKey> = {
+  due: 'money-due',
+  beds: 'rooms',
+  tenant: 'tenant',
+  people: 'tenants',
+  spends: 'spends',
+  activity: 'activity',
+  today: 'close-day',
+  account: 'account',
+  leaving: 'bed-leaving',
+  approvals: 'approvals',
+  waiting: 'person-arriving',
+  complaint: 'complaint',
+  cash: 'cash-handover',
+  collect: 'collect-rent',
+  mycash: 'my-cash',
+  expense: 'expense',
+  month: 'this-month',
+  upi: 'upi-check',
+  deposit: 'deposit-return',
+  setup: 'setup',
+}
+
+function screenPhrase(pathname: string): PhraseKey {
+  const job = /\/s\/([a-z]+)/.exec(pathname)?.[1]
+  if (job === 'setup' && pathname.includes('/setup/staff')) return 'staff'
+  return (job && SCREEN_PHRASE[job]) || 'home'
+}
+
+export function SimpleShell({ children }: SimpleShellProps) {
   const { membership } = useAuth()
   const { prefs, isPractice, turnOff } = useSimpleMode()
   // A panel over the current screen: choosing the language again, or "leave Simple Mode?".
@@ -88,7 +107,7 @@ export function SimpleShell({
   return (
     <div data-testid="simple-shell" className="sm-root h-dvh overflow-hidden">
       <div className="mx-auto flex h-full max-w-md flex-col justify-between px-4 pb-4 pt-3">
-        {/* Header: Back (left); language and exit together (middle); help and speak (right). Quiet, no cards. */}
+        {/* Header: Back (left); language and exit together (middle); speak (right). Quiet, no cards. */}
         <header className="flex shrink-0 items-center justify-between gap-1 pb-2">
           <button
             type="button"
@@ -120,12 +139,11 @@ export function SimpleShell({
           </div>
 
           <div className="flex items-center">
-            <HelpButton job={helpJob} stepsText={helpSteps} />
             <button
               type="button"
               data-testid="simple-speak-btn"
               aria-label="Speak again"
-              onClick={() => void speak(speakKey)}
+              onClick={() => void speak(screenPhrase(location.pathname))}
               className="sm-ghost relative flex size-12 items-center justify-center rounded-full"
             >
               <Pic id="speak" size="sm" variant="bare" className="!text-ink" />

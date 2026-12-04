@@ -80,3 +80,31 @@ export function useRecordHandover() {
 export function errorMessage(err: unknown, fallback: string): string {
   return err instanceof ApiError ? err.message : err instanceof Error && err.message ? err.message : fallback
 }
+
+const IST_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' })
+
+/** Today's payments and expenses by the signed-in caretaker (void ones left out). */
+export function useMyDay(orgId: string, userId: string | undefined) {
+  const today = IST_DAY.format(new Date())
+  const payments = useQuery({
+    queryKey: ['day-close', orgId, today, 'payments'],
+    enabled: Boolean(orgId && userId),
+    queryFn: async () => {
+      const { data } = await apiClient.GET('/api/v1/payments', {
+        params: { query: { from: today, to: today, voided: false }, header: { 'x-org-id': orgId } },
+      })
+      return (data ?? []).filter((p) => p.received_by === userId)
+    },
+  })
+  const expenses = useQuery({
+    queryKey: ['day-close', orgId, today, 'expenses'],
+    enabled: Boolean(orgId && userId),
+    queryFn: async () => {
+      const { data } = await apiClient.GET('/api/v1/expenses', {
+        params: { query: { from: today, to: today, voided: false }, header: { 'x-org-id': orgId } },
+      })
+      return (data ?? []).filter((e) => e.created_by === userId)
+    },
+  })
+  return { payments, expenses }
+}

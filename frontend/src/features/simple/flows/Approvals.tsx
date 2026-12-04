@@ -5,8 +5,8 @@ import { BigAmount } from '../parts/BigAmount'
 import { CancelCountdown } from '../parts/CancelCountdown'
 import { HoldToConfirm } from '../parts/HoldToConfirm'
 import { ResultScreen } from '../parts/ResultScreen'
-import { AllClear } from '../parts/AllClear'
 import { Pic } from '../pics/Pic'
+import { ExpenseCheck } from './ExpenseCheck'
 import { PRACTICE_APPROVALS } from '../practice/practiceData'
 import { useSimpleMode } from '../simpleMode'
 import { sayAmount } from '../voice/speak'
@@ -71,7 +71,7 @@ export function Approvals() {
   if (!isPractice && pendingQuery.isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center">
-        <Pic id="discount" size="xl" />
+        <Pic id="approvals" size="xl" />
       </div>
     )
   }
@@ -93,11 +93,8 @@ export function Approvals() {
     return <ResultScreen ok={resultOk} errorMessage={errorMsg} onHome={() => navigate('/owner')} />
   }
 
-  if (!current) {
-    return (
-      <AllClear topic="discount" testId="simple-approvals-empty" />
-    )
-  }
+  // Discount requests first; once none are left, no-bill spends from the caretakers.
+  if (!current) return <ExpenseCheck />
 
   return (
     <div data-testid="simple-approvals" className="flex flex-1 flex-col items-center justify-between gap-3 py-2">

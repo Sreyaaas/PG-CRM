@@ -41,11 +41,22 @@ import { Approvals as SimpleApprovals } from '@/features/simple/flows/Approvals'
 import { CollectRent as SimpleCollectRent } from '@/features/simple/flows/CollectRent'
 import { Complaint as SimpleComplaint } from '@/features/simple/flows/Complaint'
 import { EmptyBeds as SimpleEmptyBeds } from '@/features/simple/flows/EmptyBeds'
+import { People as SimplePeople } from '@/features/simple/flows/People'
+import { Spends as SimpleSpends } from '@/features/simple/flows/Spends'
+import { CloseDay as SimpleCloseDay } from '@/features/simple/flows/CloseDay'
+import { Activity as SimpleActivity } from '@/features/simple/flows/Activity'
+import { Account as SimpleAccount } from '@/features/simple/flows/Account'
 import { Expense as SimpleExpense } from '@/features/simple/flows/Expense'
 import { Leaving as SimpleLeaving } from '@/features/simple/flows/Leaving'
 import { MoneyDue as SimpleMoneyDue } from '@/features/simple/flows/MoneyDue'
 import { MyCash as SimpleMyCash } from '@/features/simple/flows/MyCash'
 import { TenantCard as SimpleTenantCard } from '@/features/simple/flows/TenantCard'
+import { DepositReturn as SimpleDepositReturn } from '@/features/simple/flows/DepositReturn'
+import { ThisMonth as SimpleThisMonth } from '@/features/simple/flows/ThisMonth'
+import { UpiCheck as SimpleUpiCheck } from '@/features/simple/flows/UpiCheck'
+import { Setup as SimpleSetup } from '@/features/simple/flows/Setup'
+import { SetupBuilding as SimpleSetupBuilding } from '@/features/simple/flows/SetupBuilding'
+import { SetupStaff as SimpleSetupStaff } from '@/features/simple/flows/SetupStaff'
 import { PeopleWaiting as SimplePeopleWaiting } from '@/features/simple/flows/PeopleWaiting'
 import { TakeCash as SimpleTakeCash } from '@/features/simple/flows/TakeCash'
 
@@ -74,6 +85,7 @@ export function AppRouter() {
       <Route path="/owner" element={<OwnerLayoutRoute />}>
         <Route index element={<OwnerIndexRoute />} />
         <Route path="s/beds" element={<SimpleEmptyBeds />} />
+        <Route path="s/people" element={<SimplePeople />} />
         <Route path="s/tenant/:residentId" element={<SimpleTenantCard />} />
         <Route path="s/leaving" element={<SimpleLeaving />} />
         <Route path="s/due" element={<SimpleMoneyDue />} />
@@ -81,6 +93,16 @@ export function AppRouter() {
         <Route path="s/waiting" element={<SimplePeopleWaiting />} />
         <Route path="s/approvals" element={<SimpleApprovals />} />
         <Route path="s/cash" element={<SimpleTakeCash />} />
+        <Route path="s/deposit/:stayId" element={<SimpleDepositReturn />} />
+        <Route path="s/month" element={<SimpleThisMonth />} />
+        <Route path="s/upi" element={<SimpleUpiCheck />} />
+        <Route path="s/setup" element={<SimpleSetup />} />
+        <Route path="s/setup/b/:propertyId" element={<SimpleSetupBuilding />} />
+        <Route path="s/setup/staff" element={<SimpleSetupStaff />} />
+        <Route path="s/spends" element={<SimpleSpends />} />
+        <Route path="s/activity" element={<SimpleActivity />} />
+        <Route path="s/expense" element={<SimpleExpense />} />
+        <Route path="s/account" element={<SimpleAccount />} />
         <Route path="approvals" element={<ApprovalsPage />} />
         <Route path="check-ins" element={<CheckInsPage />} />
         <Route path="complaints" element={<ComplaintsPage />} />
@@ -112,6 +134,7 @@ export function AppRouter() {
       <Route path="/caretaker" element={<CaretakerLayoutRoute />}>
         <Route index element={<CaretakerIndexRoute />} />
         <Route path="s/beds" element={<SimpleEmptyBeds />} />
+        <Route path="s/people" element={<SimplePeople />} />
         <Route path="s/tenant/:residentId" element={<SimpleTenantCard />} />
         <Route path="s/leaving" element={<SimpleLeaving />} />
         <Route path="s/due" element={<SimpleMoneyDue />} />
@@ -120,6 +143,8 @@ export function AppRouter() {
         <Route path="s/expense" element={<SimpleExpense />} />
         <Route path="s/waiting" element={<SimplePeopleWaiting />} />
         <Route path="s/mycash" element={<SimpleMyCash />} />
+        <Route path="s/today" element={<SimpleCloseDay />} />
+        <Route path="s/account" element={<SimpleAccount />} />
         <Route path="beds" element={<BedBoardPage />} />
         <Route path="residents" element={<ResidentsPage />} />
         <Route path="residents/:residentId" element={<ResidentDetailPage />} />

@@ -16951,6 +16951,12 @@
             ],
             "title": "Discount Request Id"
           },
+          "settled": {
+            "type": "boolean",
+            "title": "Settled",
+            "description": "The deposit has been settled (exit settlement recorded); seen by the owner",
+            "default": false
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",

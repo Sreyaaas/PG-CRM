@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/features/auth/AuthContext'
 import { daysUntilIST } from '@/features/home/useBoards'
 import { AllClear } from '../parts/AllClear'
 import { Pic } from '../pics/Pic'
@@ -13,6 +15,9 @@ export function Leaving() {
   const { boards, isLoading } = useSimpleBoards()
   const { prefs } = useSimpleMode()
   const lang = prefs.lang ?? 'en'
+  const navigate = useNavigate()
+  const { membership } = useAuth()
+  const base = membership?.role === 'owner' ? '/owner' : '/caretaker'
   const [index, setIndex] = useState(0)
 
   const leavingBeds = boards
@@ -25,6 +30,7 @@ export function Leaving() {
     )
 
   const current = leavingBeds[index] ?? leavingBeds[0]
+  const tenant = current?.stay?.resident ?? null
   const vacateDate = current?.stay?.expected_vacate_date ?? null
   const daysLeft = vacateDate ? Math.max(0, daysUntilIST(vacateDate)) : null
 
@@ -57,12 +63,24 @@ export function Leaving() {
 
   return (
     <div data-testid="simple-leaving" className="flex flex-1 flex-col items-center justify-center gap-6 py-2">
-      <div className="flex flex-col items-center gap-4">
+      {/* Tap the person to open their card: call them, see what they owe, mark them moved out. */}
+      <button
+        type="button"
+        data-testid="leaving-open-tenant"
+        disabled={!tenant}
+        onClick={() => tenant && navigate(`${base}/s/tenant/${tenant.id}`)}
+        className="sm-press flex flex-col items-center gap-3 rounded-card px-3 py-1"
+      >
         <Pic id="bed-leaving" size="xl" />
         <span className="sm-room-number">
           {current.roomLabel}-{current.label}
         </span>
-      </div>
+        {tenant && (
+          <span data-testid="leaving-name" className="text-center text-xl font-semibold text-ink">
+            {tenant.full_name}
+          </span>
+        )}
+      </button>
 
       <div className="sm-card flex min-w-56 flex-col items-center gap-2 px-6 pb-4 text-ink">
         {dateText && (

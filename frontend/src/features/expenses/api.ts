@@ -18,11 +18,11 @@ export function expensesKey(orgId: string) {
   return ['expenses', orgId] as const
 }
 
-export function useExpensesQuery(opts: { flagged?: boolean } = {}) {
+export function useExpensesQuery(opts: { flagged?: boolean; enabled?: boolean } = {}) {
   const orgId = useOrgId()
   return useQuery({
     queryKey: [...expensesKey(orgId), opts.flagged ? 'flagged' : 'all'],
-    enabled: Boolean(orgId),
+    enabled: Boolean(orgId) && opts.enabled !== false,
     refetchOnWindowFocus: true,
     retry: false,
     queryFn: async () => {

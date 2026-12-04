@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Pic } from '../pics/Pic'
 import { speak } from '../voice/speak'
 import { ActionLabel } from './ActionLabel'
@@ -19,11 +19,14 @@ export function BuildingPicker({
   onSelect: (b: BuildingOption) => void
 }) {
   const [page, setPage] = useState(0)
+  // Ask "which building?" once when the picker opens, not again each time the list refreshes.
+  const asked = useRef(false)
 
   useEffect(() => {
     if (buildings.length === 1) {
       onSelect(buildings[0])
-    } else if (buildings.length > 1) {
+    } else if (buildings.length > 1 && !asked.current) {
+      asked.current = true
       void speak('pick-building')
     }
   }, [buildings, onSelect])

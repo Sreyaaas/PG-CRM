@@ -107,12 +107,45 @@ function getVoicesReady(): Promise<SpeechSynthesisVoice[]> {
   })
 }
 
+/** The phone's voice for this language: the Indian one first (en-IN over en-US), else any voice of the language. */
+function pickVoice(voices: SpeechSynthesisVoice[], lang: Lang): SpeechSynthesisVoice | undefined {
+  const exact = BCP47[lang].toLowerCase()
+  const norm = (v: SpeechSynthesisVoice) => v.lang.toLowerCase().replace('_', '-')
+  return voices.find((v) => norm(v) === exact) ?? voices.find((v) => norm(v).startsWith(lang))
+}
+
+function hasVoiceNow(lang: Lang): boolean {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false
+  try {
+    return pickVoice(window.speechSynthesis.getVoices(), lang) !== undefined
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Whether this phone can speak the language at all. Phones load their voices a moment after the page, so this
+ * listens for them. With no voice, a tap has nothing to say, so taps act at once (no "tap twice").
+ */
+export function useHasVoice(lang: Lang): boolean {
+  return useSyncExternalStore(
+    (cb) => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return () => {}
+      const synth = window.speechSynthesis
+      synth.addEventListener?.('voiceschanged', cb)
+      return () => synth.removeEventListener?.('voiceschanged', cb)
+    },
+    () => hasVoiceNow(lang),
+    () => false,
+  )
+}
+
 async function speakWithSynthesis(text: string, lang: Lang): Promise<boolean> {
   if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
     return false
   }
   const voices = await getVoicesReady()
-  const matching = voices.find((v) => v.lang.toLowerCase().startsWith(lang))
+  const matching = pickVoice(voices, lang)
   if (!matching) {
     return false
   }

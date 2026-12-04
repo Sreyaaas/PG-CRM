@@ -1,3 +1,4 @@
+import type { components } from '@/api/schema'
 import type { CashBalance, CashLedger } from '@/features/cash/useCash'
 import type { DueRow } from '@/features/dues/api'
 import type { HomeReport } from '@/features/home/api'
@@ -194,6 +195,85 @@ export const PRACTICE_CHECKIN_CHARGES = {
   maintenance_charge_paise: 50000,
 }
 
+/** This month in practice: 42,500 in, 6,000 of UPI still to check, 9,800 spent. */
+export const PRACTICE_MONTH = {
+  collected_paise: 4250000,
+  provisional_paise: 600000,
+  expenses_paise: 980000,
+  net_paise: 3270000,
+  upi_to_check: 1,
+  expenses_to_check: 1,
+}
+
+/** One caretaker, for the staff screen in practice. */
+export const PRACTICE_STAFF = [
+  { user_id: 'p-ct-1', full_name: 'Ravi', phone: '9000000005', role: 'caretaker', is_active: true, assigned_property_ids: ['practice-prop-1'] },
+]
+
+/** A UPI payment no bank statement has shown yet. */
+export const PRACTICE_UNVERIFIED = [
+  {
+    id: 'p-pay-1',
+    resident_name: 'Arun',
+    amount_paise: 600000,
+    method: 'upi' as const,
+    received_at: new Date(Date.now() - 5 * 86400_000).toISOString(),
+    received_by_name: 'Ravi',
+  },
+]
+
+/** A no-bill expense waiting for the owner. */
+export const PRACTICE_FLAGGED_EXPENSES = [
+  {
+    id: 'p-exp-1',
+    category: 'water_tanker' as const,
+    amount_paise: 120000,
+    notes: 'Tanker, morning',
+    proof_path: '',
+    created_by_name: 'Ravi',
+  },
+]
+
+/** The owner's activity log in practice: what changed today. */
+export const PRACTICE_ACTIVITY: components['schemas']['ActivityItem'][] = [
+  { id: 1, at: new Date().toISOString(), actor_id: 'p-user-1', actor_name: 'Ravi', entity_type: 'payment', entity_id: 'p-pay-1', action: 'insert', property_id: 'practice-prop-1', summary: 'Recorded ₹8,500 cash from Arun' },
+  { id: 2, at: new Date(Date.now() - 3_600_000).toISOString(), actor_id: 'p-user-1', actor_name: 'Ravi', entity_type: 'expense', entity_id: 'p-exp-1', action: 'insert', property_id: 'practice-prop-1', summary: 'Logged ₹1,200 water tanker (no bill)' },
+]
+
+/** The caretaker's day in practice: two cash payments, one UPI, one spend from their cash. */
+export const PRACTICE_DAY: {
+  payments: { method: string; amount_paise: number }[]
+  expenses: { paid_from: string; amount_paise: number }[]
+} = {
+  payments: [
+    { method: 'cash', amount_paise: 850000 },
+    { method: 'cash', amount_paise: 400000 },
+    { method: 'upi', amount_paise: 850000 },
+  ],
+  expenses: [{ paid_from: 'caretaker_cash', amount_paise: 120000 }],
+}
+
+/** The owner's spends this month in practice: one with a bill, one without. */
+export const PRACTICE_SPENDS: {
+  id: string
+  category: string
+  amount_paise: number
+  expense_date: string
+  bill_mode: 'has_bill' | 'no_bill'
+  paid_from: 'caretaker_cash' | 'owner_direct'
+}[] = [
+  { id: 'p-sp-1', category: 'groceries', amount_paise: 245000, expense_date: dayISO(-1), bill_mode: 'has_bill', paid_from: 'owner_direct' },
+  { id: 'p-sp-2', category: 'water_tanker', amount_paise: 120000, expense_date: dayISO(0), bill_mode: 'no_bill', paid_from: 'caretaker_cash' },
+]
+
+/** Deposit return in practice: deposit 10,000, exit deduction 1,500, no dues: give back 8,500. */
+export const PRACTICE_SETTLEMENT = {
+  deposit_held_paise: 1000000,
+  exit_deduction_paise: 150000,
+  pending_dues_paise: 0,
+  suggested_net_refund_paise: 850000,
+}
+
 /** The tenant card in practice: who sits in each practice bed, and a short history of bills and payments. */
 export interface PracticeTenant {
   id: string
@@ -204,7 +284,14 @@ export interface PracticeTenant {
   on_notice_until: string | null
   outstanding_paise: number
   whatsapp_url: string | null
+  stay: {
+    id: string
+    status: 'active' | 'on_notice'
+    stay_type: 'monthly'
+    property_id: string
+  }
   entries: { id: string; entry_date: string; type: 'invoice' | 'payment'; reference: string; amount_paise: number }[]
+  late_fees: { invoice_id: string; invoice_no: string; days_late: number; fee_paise: number }[]
 }
 
 export const PRACTICE_TENANTS: Record<string, PracticeTenant> = {
@@ -217,6 +304,8 @@ export const PRACTICE_TENANTS: Record<string, PracticeTenant> = {
     on_notice_until: null,
     outstanding_paise: 870000,
     whatsapp_url: 'https://wa.me/919000000001',
+    stay: { id: 'p-stay-1', status: 'active', stay_type: 'monthly', property_id: 'practice-prop-1' },
+    late_fees: [{ invoice_id: 'p-inv-3', invoice_no: 'INV-3', days_late: 4, fee_paise: 20000 }],
     entries: [
       { id: 'p-e-1', entry_date: dayISO(-64), type: 'invoice', reference: 'INV-1', amount_paise: 850000 },
       { id: 'p-e-2', entry_date: dayISO(-62), type: 'payment', reference: 'cash', amount_paise: -850000 },
@@ -234,6 +323,8 @@ export const PRACTICE_TENANTS: Record<string, PracticeTenant> = {
     on_notice_until: dayISO(3),
     outstanding_paise: 850000,
     whatsapp_url: 'https://wa.me/919000000002',
+    stay: { id: 'p-stay-2', status: 'on_notice', stay_type: 'monthly', property_id: 'practice-prop-1' },
+    late_fees: [],
     entries: [
       { id: 'p-e-6', entry_date: dayISO(-30), type: 'invoice', reference: 'INV-4', amount_paise: 850000 },
       { id: 'p-e-7', entry_date: dayISO(-29), type: 'payment', reference: 'cash', amount_paise: -850000 },

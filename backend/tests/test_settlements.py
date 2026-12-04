@@ -208,10 +208,12 @@ def test_settle_before_move_out_twice_and_as_caretaker(w):
     _move_out(w, stay)
     r = _settle(w, stay, headers=w.ct_a_h)
     assert r.status_code == 403 and r.json()["error"]["code"] == "forbidden"
+    assert client.get(f"/api/v1/stays/{stay}", headers=w.owner_h).json()["settled"] is False
 
     r = _settle(w, stay, refund_method="upi", refund_utr=rand_utr())
     assert r.status_code == 201, r.text
     assert r.json()["net_refund_paise"] == 8_000_00
+    assert client.get(f"/api/v1/stays/{stay}", headers=w.owner_h).json()["settled"] is True
     r = _settle(w, stay)
     assert r.status_code == 409
     assert _settle(w, str(uuid4())).status_code == 404

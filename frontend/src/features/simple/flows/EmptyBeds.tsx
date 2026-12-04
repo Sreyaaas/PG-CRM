@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/features/auth/AuthContext'
+import { QrImage } from '@/components/QrImage'
+import { joinUrl } from '@/features/poster/qrUrl'
 import { formatINR } from '@/lib/money'
 import { BuildingPicker, type BuildingOption } from '../parts/BuildingPicker'
 import { Pic } from '../pics/Pic'
 import type { PicId } from '../pics/pictures'
 import { useSimpleBoards } from '../useSimpleBoards'
+import { getPhraseText } from '../voice/phrases'
 import { speak } from '../voice/speak'
+import { useSimpleMode } from '../simpleMode'
 import { ActionLabel } from '../parts/ActionLabel'
 import { PAGER_BTN } from '../parts/actionButton'
 
@@ -39,6 +43,9 @@ export function EmptyBeds() {
   const [selectedBuilding, setSelectedBuilding] = useState<BuildingOption | null>(null)
   const [selectedRoomLabel, setSelectedRoomLabel] = useState<string | null>(null)
   const [page, setPage] = useState(0)
+  const [joinBed, setJoinBed] = useState<string | null>(null)
+  const { prefs } = useSimpleMode()
+  const lang = prefs.lang ?? 'en'
 
   const activeBoard = selectedBuilding
     ? boards.find((b) => b.property.id === selectedBuilding.id)
@@ -67,6 +74,21 @@ export function EmptyBeds() {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4">
         <Pic id="bed-empty" size="xl" />
+      </div>
+    )
+  }
+
+  // A new tenant scans this with their phone to fill the join form; the owner then approves them.
+  const qrSlug = properties.find((p) => p.id === activeBoard.property.id)?.qr_slug ?? null
+  if (joinBed && qrSlug) {
+    return (
+      <div data-testid="join-qr" className="flex flex-1 flex-col items-center justify-center gap-4">
+        <span className="sm-room-number">{joinBed}</span>
+        <QrImage text={joinUrl(qrSlug)} alt="Join QR" testId="join-qr-image" className="w-64 max-w-full" />
+        <span className="text-center text-xl font-semibold text-ink">{getPhraseText('scan-to-join', lang)}</span>
+        <button type="button" data-testid="join-qr-back" onClick={() => setJoinBed(null)} className={PAGER_BTN}>
+          <ActionLabel pic="back" phrase="back" />
+        </button>
       </div>
     )
   }
@@ -107,6 +129,19 @@ export function EmptyBeds() {
               >
                 {body}
               </button>
+            ) : b.status === 'vacant' && qrSlug ? (
+              <button
+                key={b.id}
+                type="button"
+                data-testid={`empty-bed-detail-${b.id}`}
+                onClick={() => {
+                  void speak('scan-to-join')
+                  setJoinBed(`${selectedRoomLabel}-${b.label}`)
+                }}
+                className="sm-press flex min-h-[132px] flex-col items-center justify-center gap-1.5 sm-card p-3"
+              >
+                {body}
+              </button>
             ) : (
               <div
                 key={b.id}
@@ -137,6 +172,21 @@ export function EmptyBeds() {
 
   return (
     <div data-testid="simple-empty-beds" className="flex flex-1 flex-col justify-between gap-4">
+      {/* Which building these rooms are in; tap it to pick another. */}
+      {selectedBuilding && properties.length > 1 && (
+        <button
+          type="button"
+          data-testid="rooms-building"
+          onClick={() => {
+            setPage(0)
+            setSelectedBuilding(null)
+          }}
+          className="sm-press flex min-h-12 items-center gap-2 self-center rounded-full bg-surface px-4"
+        >
+          <Pic id="building" size="sm" variant="bare" />
+          <span className="max-w-[14rem] truncate text-lg font-semibold text-ink">{selectedBuilding.name}</span>
+        </button>
+      )}
       <div className="my-auto grid grid-cols-2 gap-3">
         {slice.map((room) => {
           const activeBeds = (room.beds ?? []).filter((b) => b.is_active)
@@ -144,6 +194,9 @@ export function EmptyBeds() {
           const hasLeaving = activeBeds.some((b) => b.status === 'on_notice')
           const hasBooked = activeBeds.some((b) => b.status === 'reserved')
           const dominant = hasVacant ? 'vacant' : hasLeaving ? 'on_notice' : hasBooked ? 'reserved' : 'occupied'
+          const freeCount = activeBeds.filter((b) => b.status === 'vacant').length
+          // Some beds free, some taken: say how many are free out of all, so it doesn't look like an empty room.
+          const partFull = freeCount > 0 && freeCount < activeBeds.length
 
           return (
             <button
@@ -158,16 +211,26 @@ export function EmptyBeds() {
             >
               <Pic id={STATUS_PIC[dominant]} size="md" />
               <span className="sm-room-number">{room.label}</span>
-              <span className="flex flex-wrap justify-center gap-1" aria-hidden="true">
+              <span className="flex flex-wrap justify-center gap-1.5" aria-hidden="true">
                 {activeBeds.map((b) => (
                   <span
                     key={b.id}
                     data-testid={`room-dot-${b.id}`}
-                    className="size-2.5 rounded-full"
+                    className="size-3.5 rounded-full"
                     style={{ background: STATUS_DOT[b.status] ?? STATUS_DOT.occupied }}
                   />
                 ))}
               </span>
+              {partFull && (
+                <span
+                  data-testid={`room-free-${room.label}`}
+                  className="sm-tabular rounded-full px-2.5 py-0.5 text-base font-bold text-white"
+                  style={{ background: 'var(--sm-ok)' }}
+                  aria-label={`${freeCount} of ${activeBeds.length} beds empty`}
+                >
+                  {freeCount}/{activeBeds.length}
+                </span>
+              )}
             </button>
           )
         })}

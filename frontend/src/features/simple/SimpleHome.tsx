@@ -5,10 +5,17 @@ import { formatINR } from '@/lib/money'
 import { usePendingApprovalsCount } from '@/features/approvals/useDiscountRequests'
 import { useAuth } from '@/features/auth/AuthContext'
 import { isHomeReport, useHomeQuery } from '@/features/home/api'
+import { useExpensesQuery } from '@/features/expenses/api'
+import { useUnverifiedPayments } from '@/features/reconciliation/api'
 import { BigTile } from './parts/BigTile'
 import { Pic } from './pics/Pic'
 import type { PicId } from './pics/pictures'
-import { PRACTICE_APPROVALS, PRACTICE_HOME } from './practice/practiceData'
+import {
+  PRACTICE_APPROVALS,
+  PRACTICE_FLAGGED_EXPENSES,
+  PRACTICE_HOME,
+  PRACTICE_UNVERIFIED,
+} from './practice/practiceData'
 import { useSimpleMode } from './simpleMode'
 import { getPhraseText } from './voice/phrases'
 import { speak, type PhraseKey } from './voice/speak'
@@ -40,15 +47,23 @@ export function SimpleHome() {
 
   const homeQuery = useHomeQuery()
   const approvalsCountLive = usePendingApprovalsCount()
+  // The owner's checks: no-bill spends to approve (they share the approvals screen) and UPI no statement showed.
+  const isOwner = role === 'owner'
+  const flaggedExpensesQuery = useExpensesQuery({ flagged: true, enabled: isOwner && !isPractice })
+  const unverifiedQuery = useUnverifiedPayments(isOwner && !isPractice)
+  const expensesToCheck = isPractice
+    ? PRACTICE_FLAGGED_EXPENSES.length
+    : (flaggedExpensesQuery.data ?? []).filter((e) => !e.voided_at).length
+  const upiToCheck = isPractice ? PRACTICE_UNVERIFIED.length : (unverifiedQuery.data?.length ?? 0)
 
   const home = isPractice
     ? PRACTICE_HOME
     : isHomeReport(homeQuery.data)
       ? homeQuery.data
       : null
-  const approvalsCount = isPractice
-    ? PRACTICE_APPROVALS.length
-    : approvalsCountLive
+  const approvalsCount =
+    (isPractice ? PRACTICE_APPROVALS.length : approvalsCountLive) +
+    (isOwner ? expensesToCheck : 0)
 
   const waitingItems: WaitingItem[] = home
     ? [
@@ -84,10 +99,17 @@ export function SimpleHome() {
           ? [
               {
                 id: 'approvals',
-                pic: 'discount' as PicId,
+                pic: 'approvals' as PicId,
                 count: approvalsCount,
                 to: `${base}/s/approvals`,
                 tone: 'text-[var(--sm-money-due)]',
+              },
+              {
+                id: 'upi',
+                pic: 'upi-check' as PicId,
+                count: upiToCheck,
+                to: `${base}/s/upi`,
+                tone: 'text-[var(--sm-bed-leaving)]',
               },
             ]
           : []),
@@ -143,6 +165,12 @@ export function SimpleHome() {
     count: home?.beds.vacant,
     badgeTone: 'green',
   }
+  const tenantsTile: HomeTileDef = {
+    id: 'tenants',
+    pic: 'tenants',
+    phraseKey: 'tenants',
+    to: `${base}/s/people`,
+  }
   const leavingTile: HomeTileDef = {
     id: 'leaving',
     pic: 'bed-leaving',
@@ -156,8 +184,8 @@ export function SimpleHome() {
     dueTile,
     {
       id: 'approvals',
-      pic: 'discount',
-      phraseKey: 'discount',
+      pic: 'approvals',
+      phraseKey: 'approvals',
       to: `${base}/s/approvals`,
       count: approvalsCount,
       badgeTone: 'red',
@@ -168,10 +196,49 @@ export function SimpleHome() {
       phraseKey: 'cash-handover',
       to: `${base}/s/cash`,
     },
+    {
+      id: 'month',
+      pic: 'this-month',
+      phraseKey: 'this-month',
+      to: `${base}/s/month`,
+    },
     waitingTile,
     bedsTile,
+    tenantsTile,
     leavingTile,
     complaintTile,
+    // Page 2: the occasional jobs. A UPI payment to check also shows in the strip above the tiles.
+    {
+      id: 'upi',
+      pic: 'upi-check',
+      phraseKey: 'upi-check',
+      to: `${base}/s/upi`,
+      count: upiToCheck,
+    },
+    {
+      id: 'spends',
+      pic: 'spends',
+      phraseKey: 'spends',
+      to: `${base}/s/spends`,
+    },
+    {
+      id: 'activity',
+      pic: 'activity',
+      phraseKey: 'activity',
+      to: `${base}/s/activity`,
+    },
+    {
+      id: 'setup',
+      pic: 'setup',
+      phraseKey: 'setup',
+      to: `${base}/s/setup`,
+    },
+    {
+      id: 'account',
+      pic: 'account',
+      phraseKey: 'account',
+      to: `${base}/s/account`,
+    },
   ]
 
   const caretakerTiles: HomeTileDef[] = [
@@ -197,7 +264,20 @@ export function SimpleHome() {
       to: `${base}/s/expense`,
     },
     bedsTile,
+    tenantsTile,
     leavingTile,
+    {
+      id: 'today',
+      pic: 'close-day',
+      phraseKey: 'close-day',
+      to: `${base}/s/today`,
+    },
+    {
+      id: 'account',
+      pic: 'account',
+      phraseKey: 'account',
+      to: `${base}/s/account`,
+    },
   ]
 
   const tiles = role === 'owner' ? ownerTiles : caretakerTiles
