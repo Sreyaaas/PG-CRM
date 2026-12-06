@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { setSimpleModePref, type SimpleLang } from '../simpleMode'
 import { LANG_OPTIONS } from './languages'
 import { getPhraseText } from './phrases'
-import { speak, stopSpeaking } from './speak'
+import { canSpeak, speak, stopSpeaking } from './speak'
 
 
 export function LanguagePicker({
@@ -22,6 +22,8 @@ export function LanguagePicker({
     async function playSequence() {
       for (const opt of LANG_OPTIONS) {
         if (cancelled) return
+        // Only the languages this phone has a voice for; the others would be silent or garbled.
+        if (!canSpeak(opt.lang)) continue
         await speak('hello', undefined, opt.lang)
       }
     }

@@ -15,8 +15,12 @@ export function useTapAction(
   vars?: Record<string, string | number>,
 ) {
   const { prefs } = useSimpleMode()
-  const hasVoice = useHasVoice(prefs.lang ?? 'en')
-  const [primed, setPrimed] = useState(false)
+  const lang = prefs.lang ?? 'en'
+  const hasVoice = useHasVoice(lang)
+  // The first tap counts only for the language it was spoken in: after a change, the next tap starts again.
+  const [primedLang, setPrimedLang] = useState<string | null>(null)
+  const primed = primedLang === lang
+  const setPrimed = (on: boolean) => setPrimedLang(on ? lang : null)
   const timerRef = useRef<number | null>(null)
 
   const clearTimer = () => {
@@ -30,6 +34,8 @@ export function useTapAction(
 
   const handleTap = () => {
     if (prefs.tapMode === 'confident' || !hasVoice) {
+      clearTimer()
+      setPrimed(false)
       onAction()
       return
     }

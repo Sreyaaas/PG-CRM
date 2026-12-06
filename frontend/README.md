@@ -66,3 +66,18 @@ Add a script so types are one command away:
 - Minimal, Linear/Stripe-like. No decorative gradients.
 - No-bill expense photo: `<input type="file" accept="image/*" capture="environment">` plus
   `navigator.geolocation`. The live selfie on `/join` uses `capture="user"`.
+
+## Simple Mode voice packs
+
+Simple Mode speaks every line. A phone's own voice is used when it has one for the language; many phones and PCs
+have none for Kannada or Telugu, so each language also has a recorded **voice pack** (`public/voice/<lang>-<hash>.pack`,
+about 2 MB). A phone without its own voice downloads the chosen language's pack once and keeps it in Cache Storage,
+so it also works offline. Numbers are joined from number clips ("₹5,250" = 5000 + 200 + 50 + rupees).
+
+After changing `src/features/simple/voice/phrases.ts`, record the packs again and commit the new `.pack` files with
+`packs.generated.ts`:
+
+```bash
+pip install edge-tts miniaudio lameenc
+python tools/make_voice_packs.py frontend        # from the repo root; only changed lines are recorded again
+```

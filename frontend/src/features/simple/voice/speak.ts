@@ -1,5 +1,14 @@
 import { useSyncExternalStore } from 'react'
 import { getSimpleModeSnapshot } from '../simpleMode'
+import {
+  canPlayPacks,
+  clipsForPhrase,
+  onPacksChange,
+  packReady,
+  playClips,
+  setPackForTest,
+  stopPackAudio,
+} from './packs'
 import { getPhraseText, type Lang, type PhraseKey } from './phrases'
 
 export type { Lang, PhraseKey }
@@ -12,7 +21,6 @@ const BCP47: Record<Lang, string> = {
   en: 'en-IN',
 }
 
-let activeAudio: HTMLAudioElement | null = null
 let voiceUnavailable = false
 const listeners = new Set<() => void>()
 
@@ -23,6 +31,7 @@ function setVoiceUnavailable(next: boolean): void {
   }
 }
 
+/** The chosen language could not be spoken on the last try (the speaker button shows a muted mark). */
 export function useVoiceUnavailable(): boolean {
   return useSyncExternalStore(
     (cb) => {
@@ -34,77 +43,43 @@ export function useVoiceUnavailable(): boolean {
   )
 }
 
-export function stopSpeaking(): void {
-  if (activeAudio) {
-    try {
-      activeAudio.pause()
-      activeAudio.currentTime = 0
-    } catch {
-      // ignore
-    }
-    activeAudio = null
+function synth(): SpeechSynthesis | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+    return null
   }
-  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
-      window.speechSynthesis.cancel()
-    } catch {
-      // ignore
-    }
-  }
+  return window.speechSynthesis
 }
 
-async function tryPlayClip(url: string): Promise<boolean> {
-  if (typeof window === 'undefined' || typeof fetch === 'undefined') return false
+/** Languages the phone said it cannot speak when we tried (some phones list no voices at all). */
+const failedLangs = new Set<Lang>()
+const voiceListeners = new Set<() => void>()
+const notifyVoices = () => voiceListeners.forEach((l) => l())
+// A voice pack arriving gives the language a voice.
+onPacksChange(notifyVoices)
+
+// Phones load their voices a moment after the page and only once something asks, so ask at once; some never send
+// "voiceschanged", so look again a few times. Also, a phone only lets a page speak from a tap: the first touch
+// anywhere speaks nothing, which unlocks speech for the lines said later on their own (an amount, a summary).
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   try {
-    const res = await fetch(url, { method: 'HEAD' })
-    const ct = res.headers.get('content-type') ?? ''
-    if (!res.ok || !ct.includes('audio')) return false
+    window.speechSynthesis.getVoices()
+    window.speechSynthesis.addEventListener?.('voiceschanged', notifyVoices)
   } catch {
-    return false
+    // ignore
   }
-
-  return new Promise<boolean>((resolve) => {
+  for (const ms of [300, 1000, 3000]) window.setTimeout(notifyVoices, ms)
+  const unlock = () => {
+    const s = synth()
+    if (!s) return
     try {
-      const audio = new Audio(url)
-      activeAudio = audio
-      audio.onended = () => {
-        if (activeAudio === audio) activeAudio = null
-        resolve(true)
-      }
-      audio.onerror = () => {
-        if (activeAudio === audio) activeAudio = null
-        resolve(false)
-      }
-      const p = audio.play()
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          if (activeAudio === audio) activeAudio = null
-          resolve(false)
-        })
-      }
+      const u = new SpeechSynthesisUtterance('')
+      u.volume = 0
+      s.speak(u)
     } catch {
-      resolve(false)
+      // ignore
     }
-  })
-}
-
-function getVoicesReady(): Promise<SpeechSynthesisVoice[]> {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return Promise.resolve([])
-  const synth = window.speechSynthesis
-  const initial = synth.getVoices()
-  if (initial.length > 0) return Promise.resolve(initial)
-
-  return new Promise<SpeechSynthesisVoice[]>((resolve) => {
-    let settled = false
-    const finish = () => {
-      if (settled) return
-      settled = true
-      synth.removeEventListener?.('voiceschanged', finish)
-      resolve(synth.getVoices())
-    }
-    synth.addEventListener?.('voiceschanged', finish)
-    window.setTimeout(finish, 300)
-  })
+  }
+  window.addEventListener?.('pointerdown', unlock, { once: true, capture: true })
 }
 
 /** The phone's voice for this language: the Indian one first (en-IN over en-US), else any voice of the language. */
@@ -114,64 +89,124 @@ function pickVoice(voices: SpeechSynthesisVoice[], lang: Lang): SpeechSynthesisV
   return voices.find((v) => norm(v) === exact) ?? voices.find((v) => norm(v).startsWith(lang))
 }
 
-function hasVoiceNow(lang: Lang): boolean {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false
+/** Whether the phone itself has a voice for the language (packs aside). */
+function phoneHasVoiceNow(lang: Lang): boolean {
+  const s = synth()
+  if (!s || failedLangs.has(lang)) return false
   try {
-    return pickVoice(window.speechSynthesis.getVoices(), lang) !== undefined
+    const voices = s.getVoices()
+    // Not loaded yet: the phone may still speak the language by its code, so try.
+    if (voices.length === 0) return true
+    return pickVoice(voices, lang) !== undefined
   } catch {
     return false
   }
 }
 
-/**
- * Whether this phone can speak the language at all. Phones load their voices a moment after the page, so this
- * listens for them. With no voice, a tap has nothing to say, so taps act at once (no "tap twice").
- */
-export function useHasVoice(lang: Lang): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return () => {}
-      const synth = window.speechSynthesis
-      synth.addEventListener?.('voiceschanged', cb)
-      return () => synth.removeEventListener?.('voiceschanged', cb)
-    },
-    () => hasVoiceNow(lang),
-    () => false,
-  )
+function hasVoiceNow(lang: Lang): boolean {
+  return (packReady(lang) && canPlayPacks()) || phoneHasVoiceNow(lang)
 }
 
-async function speakWithSynthesis(text: string, lang: Lang): Promise<boolean> {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-    return false
-  }
-  const voices = await getVoicesReady()
-  const matching = pickVoice(voices, lang)
-  if (!matching) {
-    return false
-  }
+function subscribeVoices(cb: () => void): () => void {
+  voiceListeners.add(cb)
+  return () => voiceListeners.delete(cb)
+}
 
-  return new Promise<boolean>((resolve) => {
+/** Whether the phone has its own voice for the language: without one, the language's voice pack is downloaded. */
+export function usePhoneHasVoice(lang: Lang): boolean {
+  return useSyncExternalStore(subscribeVoices, () => phoneHasVoiceNow(lang), () => true)
+}
+
+/**
+ * Whether this phone can speak the language, with its own voice or a downloaded voice pack. With no voice, a tap has nothing to say, so taps act at once (no "tap
+ * twice") and the speaker shows it is muted.
+ */
+export function useHasVoice(lang: Lang): boolean {
+  return useSyncExternalStore(subscribeVoices, () => hasVoiceNow(lang), () => false)
+}
+
+type SpeakResult = 'spoken' | 'no-voice' | 'stopped'
+
+// Held until it ends: Chrome can throw away a playing line nobody holds, and then it never says it ended.
+let current: SpeechSynthesisUtterance | null = null
+
+export function stopSpeaking(): void {
+  stopPackAudio()
+  const s = synth()
+  if (!s || !current) return
+  try {
+    // Cancel only our own line that is still playing: on some phones a cancel just before speak drops the new line.
+    current = null
+    s.cancel()
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Starts speaking at once, inside the tap that asked for it: a phone blocks speech that starts after a wait. Uses the
+ * phone's voice for the language; if the voices are not loaded yet, the language code picks one.
+ */
+function speakNow(text: string, lang: Lang): Promise<SpeakResult> {
+  const s = synth()
+  if (!s || failedLangs.has(lang)) return Promise.resolve('no-voice')
+  let voices: SpeechSynthesisVoice[] = []
+  try {
+    voices = s.getVoices()
+  } catch {
+    // ignore
+  }
+  const voice = pickVoice(voices, lang)
+  if (voices.length > 0 && !voice) return Promise.resolve('no-voice')
+
+  return new Promise<SpeakResult>((resolve) => {
     try {
       const u = new SpeechSynthesisUtterance(text)
       u.lang = BCP47[lang]
-      u.voice = matching
+      if (voice) u.voice = voice
       u.rate = 0.92
-      u.onend = () => resolve(true)
-      u.onerror = () => resolve(false)
-      window.speechSynthesis.speak(u)
+      current = u
+      const done = (r: SpeakResult) => {
+        if (current === u) current = null
+        resolve(r)
+      }
+      u.onend = () => done('spoken')
+      u.onerror = (e: Event) => {
+        const err = (e as SpeechSynthesisErrorEvent).error
+        if (err === 'language-unavailable' || err === 'voice-unavailable') {
+          failedLangs.add(lang)
+          notifyVoices()
+          done('no-voice')
+        } else {
+          // Stopped by the next line, or blocked because no tap started it: the voice itself is fine.
+          done('stopped')
+        }
+      }
+      s.resume?.()
+      s.speak(u)
     } catch {
-      resolve(false)
+      resolve('no-voice')
     }
   })
+}
+
+function report(result: SpeakResult, lang: Lang): void {
+  // The muted mark is about the language the person chose, not the hellos of the language picker.
+  if (lang !== (getSimpleModeSnapshot().lang ?? 'en')) return
+  if (result === 'spoken') setVoiceUnavailable(false)
+  if (result === 'no-voice') setVoiceUnavailable(true)
 }
 
 export async function speakText(text: string, explicitLang?: Lang): Promise<void> {
   const lang: Lang = explicitLang ?? getSimpleModeSnapshot().lang ?? 'en'
   stopSpeaking()
-  const ok = await speakWithSynthesis(text, lang)
-  setVoiceUnavailable(!ok)
+  report(await speakNow(text, lang), lang)
 }
 
+/**
+ * Says a line in the chosen language: from the voice pack when it is on the phone (recorded, and it can say numbers
+ * in the language), else with the phone's own voice. A numeric {amount} is in paise.
+ */
 export async function speak(
   key: PhraseKey,
   vars?: Record<string, string | number>,
@@ -179,18 +214,30 @@ export async function speak(
 ): Promise<void> {
   const lang: Lang = explicitLang ?? getSimpleModeSnapshot().lang ?? 'en'
   stopSpeaking()
-
-  if (!vars) {
-    const clipPlayed = await tryPlayClip(`/simple/voice/${lang}/${key}.mp3`)
-    if (clipPlayed) {
-      setVoiceUnavailable(false)
+  const clips = canPlayPacks() ? clipsForPhrase(lang, key, vars) : null
+  if (clips) {
+    const result = await playClips(lang, clips)
+    if (result !== 'no-voice') {
+      report(result, lang)
       return
     }
   }
+  const amount = vars?.amount
+  const phoneVars = typeof amount === 'number' ? { ...vars, amount: paiseToWords(amount) } : vars
+  report(await speakNow(getPhraseText(key, lang, phoneVars), lang), lang)
+}
 
-  const text = getPhraseText(key, lang, vars)
-  const spoken = await speakWithSynthesis(text, lang)
-  setVoiceUnavailable(!spoken)
+/** Whether the phone can speak this language right now (the language picker says hello only in those). */
+export function canSpeak(lang: Lang): boolean {
+  return hasVoiceNow(lang)
+}
+
+/** For tests: forget what the phone said it cannot speak. */
+export function resetVoiceForTest(): void {
+  setPackForTest('en', null)
+  failedLangs.clear()
+  voiceUnavailable = false
+  current = null
 }
 
 const ONES = [
@@ -266,6 +313,5 @@ export function paiseToWords(paise: number): string {
 }
 
 export async function sayAmount(paise: number): Promise<void> {
-  const words = paiseToWords(paise)
-  await speak('say-amount', { amount: words })
+  await speak('say-amount', { amount: paise })
 }

@@ -30,3 +30,6 @@ Thumbs.db
 
 # Ticket verification output
 .verify/
+
+# Raw voice recordings (tools/make_voice_packs.py)
+tools/.voice-cache/

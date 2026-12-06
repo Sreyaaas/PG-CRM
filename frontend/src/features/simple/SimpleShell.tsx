@@ -9,7 +9,8 @@ import { useSimpleMode } from './simpleMode'
 import { LanguagePicker } from './voice/LanguagePicker'
 import { LANG_OPTIONS } from './voice/languages'
 import { getPhraseText } from './voice/phrases'
-import { speak, useVoiceUnavailable, type PhraseKey } from './voice/speak'
+import { usePackState, useVoicePack } from './voice/packs'
+import { speak, useHasVoice, usePhoneHasVoice, useVoiceUnavailable, type PhraseKey } from './voice/speak'
 import './simple.css'
 
 export interface SimpleShellProps {
@@ -51,7 +52,13 @@ export function SimpleShell({ children }: SimpleShellProps) {
   const { prefs, isPractice, turnOff } = useSimpleMode()
   // A panel over the current screen: choosing the language again, or "leave Simple Mode?".
   const [panel, setPanel] = useState<null | 'language' | 'exit'>(null)
-  const voiceUnavailable = useVoiceUnavailable()
+  // Muted mark: the phone has no voice for the chosen language, or the last line could not be said.
+  const hasVoice = useHasVoice(prefs.lang ?? 'en')
+  const voiceUnavailable = useVoiceUnavailable() || !hasVoice
+  // No voice on this phone for the language: its voice pack comes down once, with a ring round the speaker meanwhile.
+  useVoicePack(prefs.lang ?? 'en', usePhoneHasVoice(prefs.lang ?? 'en'))
+  const pack = usePackState(prefs.lang ?? 'en')
+  const packProgress = pack.status === 'downloading' ? pack.progress : null
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -147,7 +154,32 @@ export function SimpleShell({ children }: SimpleShellProps) {
               className="sm-ghost relative flex size-12 items-center justify-center rounded-full"
             >
               <Pic id="speak" size="sm" variant="bare" className="!text-ink" />
-              {voiceUnavailable && (
+              {packProgress !== null && (
+                <svg
+                  data-testid="voice-pack-progress"
+                  role="progressbar"
+                  aria-label="Downloading the voice"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(packProgress * 100)}
+                  viewBox="0 0 48 48"
+                  className="pointer-events-none absolute inset-0 size-12 -rotate-90"
+                >
+                  <circle cx="24" cy="24" r="22" fill="none" strokeWidth="3" className="stroke-[var(--line)]" />
+                  <circle
+                    cx="24"
+                    cy="24"
+                    r="22"
+                    fill="none"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    pathLength={100}
+                    strokeDasharray={`${Math.max(2, packProgress * 100)} 100`}
+                    className="stroke-[var(--sm-ok)] transition-[stroke-dasharray] duration-200"
+                  />
+                </svg>
+              )}
+              {voiceUnavailable && packProgress === null && (
                 <span
                   aria-label="No voice available"
                   className="absolute -bottom-0.5 -right-0.5 rounded-full bg-[var(--surface)] p-0.5 text-[var(--sm-money-due)] shadow-sm"

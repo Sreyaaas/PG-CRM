@@ -1,9 +1,9 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { getSimpleModeSnapshot, resetSimpleModeForTest, setSimpleModePref } from '../simpleMode'
 import { LanguagePicker } from './LanguagePicker'
 import { getPhraseText } from './phrases'
-import { paiseToWords, sayAmount, speak, stopSpeaking } from './speak'
+import { paiseToWords, resetVoiceForTest, sayAmount, speak, stopSpeaking, useVoiceUnavailable } from './speak'
 import { useTapAction } from './useTapAction'
 
 function TapProbe({ onAction }: { onAction: () => void }) {
@@ -19,6 +19,7 @@ describe('SM-03 Voice', () => {
   beforeEach(() => {
     localStorage.clear()
     resetSimpleModeForTest()
+    resetVoiceForTest()
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 404 })))
   })
 
@@ -30,7 +31,7 @@ describe('SM-03 Voice', () => {
     vi.restoreAllMocks()
   })
 
-  test('[SM-03/AC1] speak() tries recorded clip, then speechSynthesis with matching lang, else gives up quietly', async () => {
+  test('[SM-03/AC1] speak() uses the phone voice for the language, else gives up quietly', async () => {
     const speakMock = vi.fn()
     const cancelMock = vi.fn()
     class MockUtterance {
@@ -110,6 +111,7 @@ describe('SM-03 Voice', () => {
 
   test('[SM-03/AC5] learning mode needs two taps within 3 s; confident mode acts on one tap', () => {
     vi.useFakeTimers()
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
     vi.stubGlobal('speechSynthesis', { getVoices: () => [{ lang: 'en-IN', name: 'English India' }], cancel: vi.fn(), speak: vi.fn() })
     const onAction = vi.fn()
     setSimpleModePref('tapMode', 'learning')
@@ -132,6 +134,7 @@ describe('SM-03 Voice', () => {
     expect(onAction).toHaveBeenCalledTimes(2)
   })
   test('with no voice on the phone for the language, one tap acts and nothing is outlined', () => {
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
     vi.stubGlobal('speechSynthesis', { getVoices: () => [{ lang: 'en-US', name: 'US' }], cancel: vi.fn(), speak: vi.fn() })
     setSimpleModePref('lang', 'kn')
     setSimpleModePref('tapMode', 'learning')
@@ -142,4 +145,122 @@ describe('SM-03 Voice', () => {
     expect(onAction).toHaveBeenCalledTimes(1)
     expect(btn.dataset.primed).toBe('false')
   })
+
+  test('speech starts inside the tap, with no network wait before it', () => {
+    const speakMock = vi.fn()
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [{ lang: 'hi-IN', name: 'Hindi' }], speak: speakMock, cancel: vi.fn() })
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    setSimpleModePref('lang', 'hi')
+    void speak('home')
+    // Called synchronously: a phone blocks speech that starts after an await.
+    expect(speakMock).toHaveBeenCalledTimes(1)
+    expect(speakMock.mock.calls[0][0].lang).toBe('hi-IN')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('before the phone has loaded its voices, taps still go twice and the line is said by its language code', () => {
+    const speakMock = vi.fn()
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [], speak: speakMock, cancel: vi.fn() })
+    setSimpleModePref('lang', 'kn')
+    setSimpleModePref('tapMode', 'learning')
+    const onAction = vi.fn()
+    render(<TapProbe onAction={onAction} />)
+    const btn = screen.getByTestId('probe')
+    fireEvent.click(btn)
+    expect(onAction).not.toHaveBeenCalled()
+    expect(btn.dataset.primed).toBe('true')
+    expect(speakMock.mock.calls[0][0].lang).toBe('kn-IN')
+    expect(speakMock.mock.calls[0][0].voice).toBeNull()
+    fireEvent.click(btn)
+    expect(onAction).toHaveBeenCalledTimes(1)
+  })
+
+  test('a line cut short by the next tap does not mark the voice as missing', async () => {
+    let last: MockUtterance | null = null
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
+    vi.stubGlobal('speechSynthesis', {
+      getVoices: () => [{ lang: 'en-IN', name: 'English India' }],
+      speak: (u: MockUtterance) => {
+        last = u
+      },
+      cancel: () => last?.onerror?.({ error: 'interrupted' }),
+    })
+    setSimpleModePref('lang', 'en')
+    const { result } = renderHook(() => useVoiceUnavailable())
+    const first = speak('home')
+    const second = speak('rooms')
+    await first
+    expect(result.current).toBe(false)
+    act(() => {
+      last?.onend?.()
+    })
+    await second
+    expect(result.current).toBe(false)
+  })
+
+  test('when the phone says it cannot speak the language, taps act at once from then on', async () => {
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
+    vi.stubGlobal('speechSynthesis', {
+      getVoices: () => [],
+      speak: (u: MockUtterance) => u.onerror?.({ error: 'language-unavailable' }),
+      cancel: vi.fn(),
+    })
+    setSimpleModePref('lang', 'te')
+    setSimpleModePref('tapMode', 'learning')
+    const onAction = vi.fn()
+    render(<TapProbe onAction={onAction} />)
+    const btn = screen.getByTestId('probe')
+    await act(async () => {
+      fireEvent.click(btn)
+    })
+    expect(onAction).not.toHaveBeenCalled()
+    fireEvent.click(btn) // second tap of the first try still acts
+    expect(onAction).toHaveBeenCalledTimes(1)
+    fireEvent.click(btn)
+    expect(onAction).toHaveBeenCalledTimes(2)
+    expect(btn.dataset.primed).toBe('false')
+  })
+
+  test('a first tap does not carry over to a new language', () => {
+    vi.stubGlobal('SpeechSynthesisUtterance', MockUtterance)
+    vi.stubGlobal('speechSynthesis', {
+      getVoices: () => [
+        { lang: 'en-IN', name: 'English India' },
+        { lang: 'hi-IN', name: 'Hindi' },
+      ],
+      speak: vi.fn(),
+      cancel: vi.fn(),
+    })
+    setSimpleModePref('lang', 'en')
+    setSimpleModePref('tapMode', 'learning')
+    const onAction = vi.fn()
+    render(<TapProbe onAction={onAction} />)
+    const btn = screen.getByTestId('probe')
+    fireEvent.click(btn)
+    expect(btn.dataset.primed).toBe('true')
+    act(() => {
+      setSimpleModePref('lang', 'hi')
+    })
+    expect(btn.dataset.primed).toBe('false')
+    fireEvent.click(btn)
+    expect(onAction).not.toHaveBeenCalled() // the first tap in Hindi speaks
+    fireEvent.click(btn)
+    expect(onAction).toHaveBeenCalledTimes(1)
+  })
 })
+
+class MockUtterance {
+  text: string
+  lang = ''
+  voice: unknown = null
+  rate = 1
+  volume = 1
+  onend: (() => void) | null = null
+  onerror: ((e: { error: string }) => void) | null = null
+  constructor(t: string) {
+    this.text = t
+  }
+}
