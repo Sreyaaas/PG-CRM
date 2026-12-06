@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { ToastProvider } from '@/components/Toast'
 import { AuthProvider } from '@/features/auth/AuthContext'
 import { ME_STORAGE_KEY, ORG_STORAGE_KEY, TOKEN_STORAGE_KEY, type Me } from '@/features/auth/session'
 import { AppRouter } from '@/routes/AppRouter'
 import { resetSimpleModeForTest, setSimpleModePref } from './simpleMode'
+import { VOICE_PACKS } from './voice/packs.generated'
+import { resetVoiceForTest } from './voice/speak'
 
 const OWNER_ME: Me = {
   id: 'user-owner',
@@ -58,6 +60,7 @@ describe('SM-04 Simple shell & home + SM-11 Help, helper call & practice mode', 
   beforeEach(() => {
     localStorage.clear()
     resetSimpleModeForTest()
+    resetVoiceForTest()
     setSimpleModePref('mode', 'on')
     setSimpleModePref('lang', 'en')
     setSimpleModePref('tapMode', 'confident')
@@ -191,5 +194,56 @@ describe('SM-04 Simple shell & home + SM-11 Help, helper call & practice mode', 
       return m === 'POST' || m === 'PATCH' || m === 'PUT' || m === 'DELETE'
     })
     expect(writeCalls).toHaveLength(0)
+  })
+  test('the chosen language voice pack downloads even when the phone lists a voice, and the speaker plays it', async () => {
+    // A phone that lists a Kannada voice (often one whose sound was never installed).
+    const phoneSpeak = vi.fn()
+    vi.stubGlobal('speechSynthesis', { getVoices: () => [{ lang: 'kn-IN', name: 'Kannada' }], speak: phoneSpeak, cancel: vi.fn() })
+    vi.stubGlobal('SpeechSynthesisUtterance', class {})
+    const started: unknown[] = []
+    class FakeBuffer {
+      duration = 0.3
+      sampleRate = 24000
+      getChannelData() {
+        return new Float32Array([0.5])
+      }
+    }
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        state = 'running'
+        currentTime = 0
+        destination = {}
+        resume = async () => undefined
+        decodeAudioData = async () => new FakeBuffer()
+        createBuffer = () => new FakeBuffer()
+        createBufferSource = () => ({ connect: () => undefined, start: (t: number) => started.push(t), stop: () => undefined, onended: null })
+      },
+    )
+    // A one-clip pack saying 'home'.
+    const header = new TextEncoder().encode(JSON.stringify({ v: 1, lang: 'kn', clips: { home: [0, 3] } }))
+    const file = new Uint8Array(4 + header.length + 3)
+    new DataView(file.buffer).setUint32(0, header.length, true)
+    file.set(header, 4)
+    const real = VOICE_PACKS.kn
+    VOICE_PACKS.kn = { url: '/voice/kn-test.pack', bytes: file.byteLength }
+    onTestFinished(() => {
+      VOICE_PACKS.kn = real
+    })
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+      const { url } = reqInfo(input, init)
+      if (url.endsWith('/voice/kn-test.pack')) return Promise.resolve(new Response(file.slice().buffer))
+      return Promise.resolve(jsonResponse([]))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    setSimpleModePref('lang', 'kn')
+
+    renderApp(CARETAKER_ME, '/caretaker')
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/voice/kn-test.pack'))).toBe(true))
+    await waitFor(() => expect(screen.queryByTestId('voice-pack-progress')).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByTestId('simple-speak-btn'))
+    await waitFor(() => expect(started).toHaveLength(1))
+    expect(phoneSpeak).not.toHaveBeenCalled()
   })
 })

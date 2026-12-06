@@ -10,7 +10,7 @@ import { LanguagePicker } from './voice/LanguagePicker'
 import { LANG_OPTIONS } from './voice/languages'
 import { getPhraseText } from './voice/phrases'
 import { usePackState, useVoicePack } from './voice/packs'
-import { speak, useHasVoice, usePhoneHasVoice, useVoiceUnavailable, type PhraseKey } from './voice/speak'
+import { speak, useHasVoice, useVoiceUnavailable, type PhraseKey } from './voice/speak'
 import './simple.css'
 
 export interface SimpleShellProps {
@@ -55,8 +55,8 @@ export function SimpleShell({ children }: SimpleShellProps) {
   // Muted mark: the phone has no voice for the chosen language, or the last line could not be said.
   const hasVoice = useHasVoice(prefs.lang ?? 'en')
   const voiceUnavailable = useVoiceUnavailable() || !hasVoice
-  // No voice on this phone for the language: its voice pack comes down once, with a ring round the speaker meanwhile.
-  useVoicePack(prefs.lang ?? 'en', usePhoneHasVoice(prefs.lang ?? 'en'))
+  // The chosen language's recorded voice comes down once, with a ring round the speaker meanwhile.
+  useVoicePack(prefs.lang)
   const pack = usePackState(prefs.lang ?? 'en')
   const packProgress = pack.status === 'downloading' ? pack.progress : null
   const navigate = useNavigate()

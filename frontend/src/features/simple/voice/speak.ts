@@ -112,11 +112,6 @@ function subscribeVoices(cb: () => void): () => void {
   return () => voiceListeners.delete(cb)
 }
 
-/** Whether the phone has its own voice for the language: without one, the language's voice pack is downloaded. */
-export function usePhoneHasVoice(lang: Lang): boolean {
-  return useSyncExternalStore(subscribeVoices, () => phoneHasVoiceNow(lang), () => true)
-}
-
 /**
  * Whether this phone can speak the language, with its own voice or a downloaded voice pack. With no voice, a tap has nothing to say, so taps act at once (no "tap
  * twice") and the speaker shows it is muted.

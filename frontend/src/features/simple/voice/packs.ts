@@ -160,18 +160,18 @@ export function loadPack(lang: Lang, { download: allowDownload }: { download: bo
 }
 
 /**
- * Loads this language's pack if it is already on the phone, and downloads it when the phone has no voice of its own
- * for the language. Waits a moment first: phones list their voices a little after the app opens.
+ * Makes the chosen language's pack ready: from the phone if it was downloaded before, else downloaded once. Always,
+ * not only when the phone lists no voice: many phones list a Kannada or Telugu voice whose sound was never installed,
+ * and then say nothing. Tries again when the phone comes back online.
  */
-export function useVoicePack(lang: Lang, phoneHasVoice: boolean): void {
+export function useVoicePack(lang: Lang | null): void {
   useEffect(() => {
-    void loadPack(lang, { download: false })
+    if (!lang) return
+    const load = () => void loadPack(lang, { download: true })
+    load()
+    window.addEventListener('online', load)
+    return () => window.removeEventListener('online', load)
   }, [lang])
-  useEffect(() => {
-    if (phoneHasVoice) return
-    const t = window.setTimeout(() => void loadPack(lang, { download: true }), 1500)
-    return () => window.clearTimeout(t)
-  }, [lang, phoneHasVoice])
 }
 
 // --- Which clips say a line ---------------------------------------------------------------------------------------
@@ -249,6 +249,13 @@ function audioContext(): AudioContext | null {
     ctx = new AC()
   } catch {
     return null
+  }
+  // iPhones keep page sound quiet when the silent switch is on, unless it is marked as playback (Safari 17+).
+  try {
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'playback'
+  } catch {
+    // ignore
   }
   return ctx
 }
