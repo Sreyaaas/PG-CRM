@@ -48,8 +48,6 @@ export function EmptyBeds() {
   const { prefs } = useSimpleMode()
   const lang = prefs.lang ?? 'en'
 
-  const base = membership?.role === 'owner' ? '/owner' : '/caretaker'
-
   const activeBoard = selectedBuilding
     ? boards.find((b) => b.property.id === selectedBuilding.id)
     : boards.length === 1
@@ -116,7 +114,6 @@ export function EmptyBeds() {
         <div className="my-auto grid min-h-0 grid-cols-2 gap-3 overflow-y-auto">
           {beds.map((b) => {
             const pic = STATUS_PIC[b.status] ?? 'bed-empty'
-<<<<<<< HEAD
             const tenant = b.stay?.resident ?? null
             const body = (
               <>
