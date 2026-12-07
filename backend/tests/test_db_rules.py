@@ -737,3 +737,25 @@ def test_open_stay_needs_an_active_bed(world: World, admin):
         cur.execute("UPDATE beds SET is_active = true WHERE id = %s", (world.bed_a1,))
         cur.execute(insert + " RETURNING id", args)
         assert cur.fetchone()["id"]
+
+
+def test_backup_can_dump_every_table_as_the_non_superuser_owner(admin):
+    """The nightly backup runs pg_dump as the tables' owner (pgcrm_migrator: no superuser, no BYPASSRLS) with
+    row_security = off. A table with FORCE ROW LEVEL SECURITY makes that dump stop with an error, so no table may
+    force RLS; plain RLS (still on) keeps everyone but the owner out."""
+    forced = admin.execute(
+        """SELECT n.nspname || '.' || c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+           WHERE n.nspname IN ('public', 'app', 'api') AND c.relkind IN ('r', 'p') AND c.relforcerowsecurity"""
+    ).fetchall()
+    assert forced == []
+    rls = admin.execute("SELECT relrowsecurity FROM pg_class WHERE oid = 'org_data_keys'::regclass").fetchone()
+    assert rls["relrowsecurity"] is True
+
+    # What pg_dump does, with the table owned by a role like the production migrator. Rolled back.
+    role = f"t_owner_{uuid4().hex[:8]}"
+    with admin.transaction(force_rollback=True):
+        admin.execute(f"CREATE ROLE {role} NOSUPERUSER NOBYPASSRLS")
+        admin.execute(f"ALTER TABLE org_data_keys OWNER TO {role}")
+        admin.execute(f"SET LOCAL ROLE {role}")
+        admin.execute("SET LOCAL row_security = off")
+        assert admin.execute("SELECT count(*) AS n FROM org_data_keys").fetchone()["n"] >= 0
