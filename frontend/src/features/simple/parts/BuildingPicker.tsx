@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Pic } from '../pics/Pic'
 import { speak } from '../voice/speak'
 import { ActionLabel } from './ActionLabel'
+import { AllClear } from './AllClear'
 import { PAGER_BTN } from './actionButton'
 
 export interface BuildingOption {
@@ -30,6 +31,10 @@ export function BuildingPicker({
       void speak('pick-building')
     }
   }, [buildings, onSelect])
+
+  if (buildings.length === 0) {
+    return <AllClear topic="building" testId="building-picker-empty" />
+  }
 
   if (buildings.length <= 1) return null
 

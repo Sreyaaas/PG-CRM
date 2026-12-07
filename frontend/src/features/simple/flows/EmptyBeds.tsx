@@ -12,6 +12,7 @@ import { getPhraseText } from '../voice/phrases'
 import { speak } from '../voice/speak'
 import { useSimpleMode } from '../simpleMode'
 import { ActionLabel } from '../parts/ActionLabel'
+import { AllClear } from '../parts/AllClear'
 import { PAGER_BTN } from '../parts/actionButton'
 
 const STATUS_PIC: Record<string, PicId> = {
@@ -74,7 +75,7 @@ export function EmptyBeds() {
   if (!activeBoard || activeBoard.rooms.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4">
-        <Pic id="bed-empty" size="xl" />
+        <AllClear topic="bed-empty" testId="empty-beds-none" />
         <button
           type="button"
           data-testid="empty-beds-home"
@@ -111,6 +112,9 @@ export function EmptyBeds() {
           <span className="sm-room-number">{selectedRoomLabel}</span>
         </div>
 
+        {beds.length === 0 ? (
+          <AllClear topic="bed-empty" testId="room-beds-empty" />
+        ) : (
         <div className="my-auto grid min-h-0 grid-cols-2 gap-3 overflow-y-auto">
           {beds.map((b) => {
             const pic = STATUS_PIC[b.status] ?? 'bed-empty'
@@ -152,16 +156,24 @@ export function EmptyBeds() {
                 {body}
               </button>
             ) : (
-              <div
+              <button
                 key={b.id}
+                type="button"
                 data-testid={`empty-bed-detail-${b.id}`}
-                className="flex min-h-[132px] flex-col items-center justify-center gap-1.5 sm-card p-3"
+                onClick={() => {
+                  void speak(pic)
+                  if (b.status === 'vacant' || b.status === 'reserved') {
+                    navigate(`${base}/s/waiting`)
+                  }
+                }}
+                className="sm-press flex min-h-[132px] flex-col items-center justify-center gap-1.5 sm-card p-3"
               >
                 {body}
-              </div>
+              </button>
             )
           })}
         </div>
+        )}
 
         <button
           type="button"
@@ -197,7 +209,7 @@ export function EmptyBeds() {
           <span className="max-w-[14rem] truncate text-lg font-semibold text-ink">{selectedBuilding.name}</span>
         </button>
       )}
-      {floors.length > 1 && (
+      {floors.length > 0 && (
         <div className="flex shrink-0 items-center gap-2 overflow-x-auto pb-1" data-testid="floor-tabs">
           {floors.map((f) => {
             const isSelected = f === activeFloor
@@ -211,13 +223,13 @@ export function EmptyBeds() {
                   setSelectedFloor(f)
                   setPage(0)
                 }}
-                className={`flex min-h-12 min-w-16 shrink-0 items-center justify-center rounded-2xl border-2 px-4 text-lg font-extrabold transition active:scale-95 ${
+                className={`flex min-h-12 min-w-16 shrink-0 items-center justify-center rounded-2xl border-2 px-4 text-base font-extrabold transition active:scale-95 ${
                   isSelected
                     ? 'border-ink bg-ink text-surface shadow-sm'
                     : 'border-line bg-surface text-ink'
                 }`}
               >
-                {f === 0 ? 'G' : `F${f}`}
+                {f === 0 ? 'Ground' : `Floor ${f}`}
               </button>
             )
           })}

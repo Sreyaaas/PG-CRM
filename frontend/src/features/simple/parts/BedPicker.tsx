@@ -3,6 +3,7 @@ import { Pic } from '../pics/Pic'
 import type { PicId } from '../pics/pictures'
 import { speak } from '../voice/speak'
 import { ActionLabel } from './ActionLabel'
+import { AllClear } from './AllClear'
 import { PAGER_BTN } from './actionButton'
 
 export interface BedOption {
@@ -31,8 +32,12 @@ export function BedPicker({
   const [page, setPage] = useState(0)
 
   useEffect(() => {
-    void speak('pick-bed')
-  }, [])
+    if (beds.length > 0) void speak('pick-bed')
+  }, [beds.length])
+
+  if (beds.length === 0) {
+    return <AllClear topic="bed-empty" testId="bed-picker-empty" />
+  }
 
   const totalPages = Math.max(1, Math.ceil(beds.length / PAGE_SIZE))
   const safePage = page >= totalPages ? 0 : page

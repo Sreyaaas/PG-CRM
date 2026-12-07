@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Pic } from '../pics/Pic'
 import { speak } from '../voice/speak'
+import { AllClear } from './AllClear'
 import { ActionLabel } from './ActionLabel'
 import { PAGER_BTN } from './actionButton'
 
@@ -22,8 +23,12 @@ export function RoomPicker({
   const [page, setPage] = useState(0)
 
   useEffect(() => {
-    void speak('pick-room')
-  }, [])
+    if (rooms.length > 0) void speak('pick-room')
+  }, [rooms.length])
+
+  if (rooms.length === 0) {
+    return <AllClear topic="room" testId="room-picker-empty" />
+  }
 
   const totalPages = Math.max(1, Math.ceil(rooms.length / PAGE_SIZE))
   const safePage = page >= totalPages ? 0 : page

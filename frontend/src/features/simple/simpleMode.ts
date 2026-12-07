@@ -60,7 +60,7 @@ export function loadSimpleModePrefs(): SimpleModePrefs {
   return {
     mode: readChoice(SIMPLE_MODE_KEY, ALLOWED_MODE, 'off'),
     lang: readLang(),
-    tapMode: readChoice(SIMPLE_TAP_KEY, ALLOWED_TAP, 'learning'),
+    tapMode: readChoice(SIMPLE_TAP_KEY, ALLOWED_TAP, 'confident'),
     helperPhone: readHelperPhone(),
     practice: readChoice(SIMPLE_PRACTICE_KEY, ALLOWED_PRACTICE, 'off'),
   }
