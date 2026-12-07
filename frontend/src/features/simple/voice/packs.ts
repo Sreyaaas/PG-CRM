@@ -42,6 +42,29 @@ export function packReady(lang: Lang): boolean {
   return packs.has(lang)
 }
 
+/** The pack for this language could not be downloaded (offline, or the server failed). */
+export function packFailed(lang: Lang): boolean {
+  return states.get(lang)?.status === 'failed'
+}
+
+/**
+ * Waits, up to `ms`, for the language's pack: just after a language change it is still being read from the phone or
+ * downloaded. Says whether it is ready.
+ */
+export async function packWithin(lang: Lang, ms: number): Promise<boolean> {
+  if (packs.has(lang)) return true
+  if (!audioSupported()) return false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    loadPack(lang, { download: true }),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ms)
+    }),
+  ])
+  clearTimeout(timer)
+  return packs.has(lang)
+}
+
 /** Whether the pack for this language is on the phone, coming down (with how far), or not there. */
 export function usePackState(lang: Lang): PackState {
   return useSyncExternalStore(
@@ -273,6 +296,13 @@ function wake(c: AudioContext): void {
   } catch {
     // ignore
   }
+}
+
+/** Starts the sound player inside the tap, so a line can still play after waiting for its pack. */
+export function primeAudio(): void {
+  if (!audioSupported()) return
+  const c = audioContext()
+  if (c) wake(c)
 }
 
 if (typeof window !== 'undefined') {

@@ -106,11 +106,77 @@ describe('Voice packs', () => {
 
     const state = renderHook(() => usePackState('kn'))
     const voice = renderHook(() => useHasVoice('kn'))
-    expect(voice.result.current).toBe(false) // no phone voice in tests
+    // No phone voice in tests, but the pack is on its way: taps keep speaking (they wait for it).
+    expect(voice.result.current).toBe(true)
     await act(() => loadPack('kn', { download: true }))
     expect(fetchMock).toHaveBeenCalledWith('/voice/kn-test.pack')
     expect(state.result.current).toEqual({ status: 'ready' })
     expect(voice.result.current).toBe(true)
+  })
+
+  test('a pack that cannot be downloaded leaves the language without a voice', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })))
+    const voice = renderHook(() => useHasVoice('te'))
+    await act(() => loadPack('te', { download: true }))
+    expect(voice.result.current).toBe(false)
+  })
+
+  test('just after a language change, a line waits for the pack and plays it', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    const phoneSpeak = vi.fn()
+    // The phone lists a Telugu voice that says nothing: it must not be used.
+    vi.stubGlobal('speechSynthesis', {
+      getVoices: () => [{ lang: 'te-IN', name: 'Telugu' }],
+      speak: phoneSpeak,
+      cancel: vi.fn(),
+    })
+    vi.stubGlobal('SpeechSynthesisUtterance', class {})
+    const file = makePack(['home', 'back'])
+    const real = VOICE_PACKS.te
+    VOICE_PACKS.te = { url: '/voice/te-test.pack', bytes: file.byteLength }
+    onTestFinished(() => {
+      VOICE_PACKS.te = real
+    })
+    let arrive: (r: Response) => void = () => undefined
+    const fetchMock = vi.fn(() => new Promise<Response>((r) => (arrive = r)))
+    vi.stubGlobal('fetch', fetchMock)
+    setSimpleModePref('lang', 'en')
+    setSimpleModePref('lang', 'te')
+
+    const line = speak('home')
+    await Promise.resolve()
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    expect(sources).toHaveLength(0) // still loading
+    arrive(new Response(file))
+    await vi.waitFor(() => expect(sources).toHaveLength(1))
+    sources[0].onended?.()
+    await line
+    expect(phoneSpeak).not.toHaveBeenCalled()
+  })
+
+  test('a line still waiting for its pack is dropped when a newer line is asked for', async () => {
+    vi.stubGlobal('AudioContext', FakeAudioContext)
+    const file = makePack(['home', 'back'])
+    const real = VOICE_PACKS.kn
+    VOICE_PACKS.kn = { url: '/voice/kn-test.pack', bytes: file.byteLength }
+    onTestFinished(() => {
+      VOICE_PACKS.kn = real
+    })
+    let arrive: (r: Response) => void = () => undefined
+    const fetchMock = vi.fn(() => new Promise<Response>((r) => (arrive = r)))
+    vi.stubGlobal('fetch', fetchMock)
+    setSimpleModePref('lang', 'kn')
+
+    const first = speak('home')
+    const second = speak('back')
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    arrive(new Response(file))
+    await first
+    await vi.waitFor(() => expect(sources).toHaveLength(1))
+    sources[0].onended?.()
+    await second
+    expect(sources).toHaveLength(1) // only "back" played
   })
 
   test('without download, nothing is fetched when the pack is not on the phone', async () => {

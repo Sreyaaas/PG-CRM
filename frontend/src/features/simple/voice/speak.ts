@@ -4,8 +4,11 @@ import {
   canPlayPacks,
   clipsForPhrase,
   onPacksChange,
+  packFailed,
   packReady,
+  packWithin,
   playClips,
+  primeAudio,
   setPackForTest,
   stopPackAudio,
 } from './packs'
@@ -107,6 +110,14 @@ function hasVoiceNow(lang: Lang): boolean {
   return (packReady(lang) && canPlayPacks()) || phoneHasVoiceNow(lang)
 }
 
+/**
+ * For the chosen language: its pack is on the phone or on its way (just after a language change it is still loading),
+ * so taps keep speaking instead of acting at once.
+ */
+function chosenHasVoiceNow(lang: Lang): boolean {
+  return (canPlayPacks() && !packFailed(lang)) || phoneHasVoiceNow(lang)
+}
+
 function subscribeVoices(cb: () => void): () => void {
   voiceListeners.add(cb)
   return () => voiceListeners.delete(cb)
@@ -117,15 +128,21 @@ function subscribeVoices(cb: () => void): () => void {
  * twice") and the speaker shows it is muted.
  */
 export function useHasVoice(lang: Lang): boolean {
-  return useSyncExternalStore(subscribeVoices, () => hasVoiceNow(lang), () => false)
+  return useSyncExternalStore(subscribeVoices, () => chosenHasVoiceNow(lang), () => false)
 }
 
 type SpeakResult = 'spoken' | 'no-voice' | 'stopped'
 
+/** How long a line waits for its language's pack (read from the phone, or the end of a download). */
+const PACK_WAIT_MS = 6000
+
 // Held until it ends: Chrome can throw away a playing line nobody holds, and then it never says it ended.
 let current: SpeechSynthesisUtterance | null = null
+// Counts lines asked for: a line that waited for its pack does not play once a newer line was asked for.
+let lineSeq = 0
 
 export function stopSpeaking(): void {
+  lineSeq++
   stopPackAudio()
   const s = synth()
   if (!s || !current) return
@@ -207,8 +224,18 @@ export async function speak(
   vars?: Record<string, string | number>,
   explicitLang?: Lang,
 ): Promise<void> {
-  const lang: Lang = explicitLang ?? getSimpleModeSnapshot().lang ?? 'en'
+  const chosen: Lang = getSimpleModeSnapshot().lang ?? 'en'
+  const lang: Lang = explicitLang ?? chosen
   stopSpeaking()
+  const mine = lineSeq
+  if (canPlayPacks()) {
+    // Start the sound player now, inside the tap: after a wait the phone would block it.
+    primeAudio()
+    // Just after a language change its pack is still loading: wait for it rather than fall back to the phone's voice,
+    // which for Kannada or Telugu is often silent.
+    if (lang === chosen && !packReady(lang)) await packWithin(lang, PACK_WAIT_MS)
+    if (mine !== lineSeq) return
+  }
   const clips = canPlayPacks() ? clipsForPhrase(lang, key, vars) : null
   if (clips) {
     const result = await playClips(lang, clips)
