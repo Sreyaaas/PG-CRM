@@ -18,7 +18,7 @@ export type PackState =
   | { status: 'failed' }
 
 interface Pack {
-  data: Uint8Array
+  data: Uint8Array<ArrayBuffer>
   clips: Record<string, [number, number]>
 }
 
@@ -97,19 +97,23 @@ function install(lang: Lang, pack: Pack): void {
   while (packs.size > MAX_IN_MEMORY) {
     const oldest = packs.keys().next().value as Lang
     packs.delete(oldest)
-    decoded.clear()
     setState(oldest, NONE)
   }
   setState(lang, { status: 'ready' })
 }
 
-function audioSupported(): boolean {
-  return typeof window !== 'undefined' && audioContextClass() !== undefined
-}
+let mp3: boolean | undefined
 
-function audioContextClass(): typeof AudioContext | undefined {
-  const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }
-  return w.AudioContext ?? w.webkitAudioContext
+/** Whether this phone's sound player can play the recordings (MP3). */
+function audioSupported(): boolean {
+  if (mp3 === undefined) {
+    try {
+      mp3 = typeof Audio !== 'undefined' && new Audio().canPlayType('audio/mpeg') !== ''
+    } catch {
+      mp3 = false
+    }
+  }
+  return mp3
 }
 
 async function openCache(): Promise<Cache | null> {
@@ -260,168 +264,133 @@ export function clipsForPhrase(lang: Lang, key: PhraseKey, vars?: Record<string,
 
 // --- Playing ------------------------------------------------------------------------------------------------------
 
-let ctx: AudioContext | null = null
-const decoded = new Map<string, AudioBuffer>()
-const MAX_DECODED = 80
+/*
+ * One <audio> player for every line. A line is its clips joined into one MP3 (the clips are plain MP3 frames, so they
+ * join end to end). Not Web Audio: on iPhones Web Audio is silent with the ring switch on, and it stops after the
+ * phone's own voice speaks (the language picker's hellos), so lines went silent now and then. An <audio> player
+ * plays like a video's sound, and once it has played from a tap it may play later lines too.
+ */
 
-function audioContext(): AudioContext | null {
-  if (ctx) return ctx
-  const AC = audioContextClass()
-  if (!AC) return null
-  try {
-    ctx = new AC()
-  } catch {
-    return null
-  }
-  // iPhones keep page sound quiet when the silent switch is on, unless it is marked as playback (Safari 17+).
-  try {
-    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession
-    if (session) session.type = 'playback'
-  } catch {
-    // ignore
-  }
-  return ctx
+let el: HTMLAudioElement | null = null
+let unlocked = false
+let silentUrl: string | null = null
+
+function player(): HTMLAudioElement | null {
+  if (!el && audioSupported()) el = new Audio()
+  return el
 }
 
-/** A phone lets a page start sound only from a tap; once started, the sound stays allowed. */
-function wake(c: AudioContext): void {
-  if (c.state === 'running') return
-  void c.resume().catch(() => undefined)
-  try {
-    // iPhones also want something played inside the tap.
-    const src = c.createBufferSource()
-    src.buffer = c.createBuffer(1, 1, 22050)
-    src.connect(c.destination)
-    src.start(0)
-  } catch {
-    // ignore
-  }
-}
-
-/** Starts the sound player inside the tap, so a line can still play after waiting for its pack. */
-export function primeAudio(): void {
-  if (!audioSupported()) return
-  const c = audioContext()
-  if (c) wake(c)
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener?.(
-    'pointerdown',
-    () => {
-      if (packs.size > 0) {
-        const c = audioContext()
-        if (c) wake(c)
-      }
-    },
-    { capture: true },
-  )
-}
-
-/** Cuts the encoder's quiet start and end so joined clips (numbers) run on without gaps. */
-function trimmed(c: AudioContext, buf: AudioBuffer): AudioBuffer {
-  const ch = buf.getChannelData(0)
-  let peak = 0
-  for (let i = 0; i < ch.length; i++) peak = Math.max(peak, Math.abs(ch[i]))
-  const threshold = Math.max(0.003, peak * 0.02)
-  let start = 0
-  while (start < ch.length && Math.abs(ch[start]) < threshold) start++
-  let end = ch.length - 1
-  while (end > start && Math.abs(ch[end]) < threshold) end--
-  start = Math.max(0, start - Math.round(buf.sampleRate * 0.02))
-  end = Math.min(ch.length, end + Math.round(buf.sampleRate * 0.05))
-  if (end - start <= 0 || (start === 0 && end === ch.length)) return buf
-  const out = c.createBuffer(1, end - start, buf.sampleRate)
-  out.copyToChannel(ch.slice(start, end), 0)
-  return out
-}
-
-async function decodeClip(c: AudioContext, lang: Lang, pack: Pack, id: string): Promise<AudioBuffer> {
-  const cacheKey = `${lang}:${id}`
-  const hit = decoded.get(cacheKey)
-  if (hit) {
-    decoded.delete(cacheKey)
-    decoded.set(cacheKey, hit)
-    return hit
-  }
-  const [offset, length] = pack.clips[id]
-  // decodeAudioData takes the bytes over, so give it a copy.
-  const bytes = pack.data.slice(offset, offset + length).buffer
-  const buf = trimmed(c, await c.decodeAudioData(bytes))
-  decoded.set(cacheKey, buf)
-  if (decoded.size > MAX_DECODED) decoded.delete(decoded.keys().next().value as string)
-  return buf
+/** A tenth of a second of silence (WAV), to start the player inside a tap. */
+function silence(): string {
+  if (silentUrl) return silentUrl
+  const samples = 800
+  const b = new DataView(new ArrayBuffer(44 + samples))
+  const text = (at: number, t: string) => [...t].forEach((ch, i) => b.setUint8(at + i, ch.charCodeAt(0)))
+  text(0, 'RIFF')
+  b.setUint32(4, 36 + samples, true)
+  text(8, 'WAVEfmt ')
+  b.setUint32(16, 16, true)
+  b.setUint16(20, 1, true) // PCM
+  b.setUint16(22, 1, true) // mono
+  b.setUint32(24, 8000, true)
+  b.setUint32(28, 8000, true)
+  b.setUint16(32, 1, true)
+  b.setUint16(34, 8, true)
+  text(36, 'data')
+  b.setUint32(40, samples, true)
+  for (let i = 0; i < samples; i++) b.setUint8(44 + i, 128)
+  silentUrl = URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' }))
+  return silentUrl
 }
 
 type PlayResult = 'spoken' | 'stopped' | 'no-voice'
 
-let playing: { sources: AudioBufferSourceNode[]; resolve: (r: PlayResult) => void } | null = null
+let playing: { token: number; url: string; resolve: (r: PlayResult) => void } | null = null
 let turn = 0
+
+/**
+ * Call inside a tap: a phone lets a page start sound only from a tap, and a player that played once from a tap may
+ * play later lines too (a line that first waits for its pack).
+ */
+export function primeAudio(): void {
+  const a = player()
+  if (!a || unlocked || playing) return
+  a.src = silence()
+  try {
+    void a.play().then(
+      () => {
+        unlocked = true
+      },
+      () => undefined,
+    )
+  } catch {
+    // ignore
+  }
+}
+
+if (typeof window !== 'undefined') {
+  // A tap on iPhones counts when the finger lifts.
+  const prime = () => {
+    if (packs.size > 0 || inFlight.size > 0) primeAudio()
+  }
+  window.addEventListener?.('touchend', prime, { capture: true, passive: true })
+  window.addEventListener?.('click', prime, { capture: true })
+}
+
+function finish(token: number, result: PlayResult): void {
+  const p = playing
+  if (!p || p.token !== token) return
+  playing = null
+  URL.revokeObjectURL(p.url)
+  p.resolve(result)
+}
 
 export function stopPackAudio(): void {
   turn++
   const p = playing
-  playing = null
   if (!p) return
-  for (const s of p.sources) {
-    try {
-      s.stop()
-    } catch {
-      // not started yet
-    }
+  try {
+    el?.pause()
+  } catch {
+    // ignore
   }
-  p.resolve('stopped')
+  finish(p.token, 'stopped')
 }
 
-/** Whether lines can be played from a pack on this phone at all (a sound player exists). */
+/** Whether lines can be played from a pack on this phone at all (it can play MP3). */
 export function canPlayPacks(): boolean {
   return audioSupported()
 }
 
 /**
- * Plays the clips one after another. Call it inside the tap: it wakes the sound player first, before any wait.
- * Says 'stopped' when the next line cut it off or the phone blocked the sound.
+ * Plays the clips as one line. Call it inside the tap when it can be. Says 'stopped' when the next line cut it off or
+ * the phone blocked the sound, 'no-voice' when the player could not play it.
  */
-export async function playClips(lang: Lang, ids: string[]): Promise<PlayResult> {
+export function playClips(lang: Lang, ids: string[]): Promise<PlayResult> {
   const pack = packs.get(lang)
-  const c = audioContext()
-  if (!pack || !c) return 'no-voice'
-  wake(c)
-  const mine = ++turn
-  let buffers: AudioBuffer[]
-  try {
-    buffers = await Promise.all(ids.map((id) => decodeClip(c, lang, pack, id)))
-  } catch {
-    return 'no-voice'
-  }
-  if (mine !== turn) return 'stopped'
-  if (c.state !== 'running') {
-    try {
-      await c.resume()
-    } catch {
-      return 'stopped'
-    }
-    // The state changed during the wait, which TypeScript cannot see.
-    if (mine !== turn || (c.state as AudioContextState) !== 'running') return 'stopped'
-  }
-
+  const a = player()
+  if (!pack || !a) return Promise.resolve('no-voice')
+  stopPackAudio()
+  const token = ++turn
+  const parts = ids.map((id) => {
+    const [offset, length] = pack.clips[id]
+    return pack.data.subarray(offset, offset + length)
+  })
+  const url = URL.createObjectURL(new Blob(parts, { type: 'audio/mpeg' }))
   return new Promise<PlayResult>((resolve) => {
-    const sources: AudioBufferSourceNode[] = []
-    let at = c.currentTime + 0.02
-    for (const buf of buffers) {
-      const src = c.createBufferSource()
-      src.buffer = buf
-      src.connect(c.destination)
-      src.start(at)
-      at += buf.duration + 0.04
-      sources.push(src)
-    }
-    const entry = { sources, resolve }
-    playing = entry
-    sources[sources.length - 1].onended = () => {
-      if (playing !== entry) return
-      playing = null
-      resolve('spoken')
+    playing = { token, url, resolve }
+    a.onended = () => finish(token, 'spoken')
+    a.onerror = () => finish(token, 'no-voice')
+    a.src = url
+    try {
+      void a.play().then(
+        () => {
+          unlocked = true
+        },
+        (e: unknown) => finish(token, (e as Error)?.name === 'NotSupportedError' ? 'no-voice' : 'stopped'),
+      )
+    } catch {
+      finish(token, 'no-voice')
     }
   })
 }
@@ -432,9 +401,11 @@ export function setPackForTest(lang: Lang, buf: ArrayBuffer | null): void {
   else {
     packs.clear()
     states.clear()
-    decoded.clear()
     inFlight.clear()
-    ctx = null
+    el = null
+    unlocked = false
+    silentUrl = null
+    mp3 = undefined
     playing = null
   }
 }

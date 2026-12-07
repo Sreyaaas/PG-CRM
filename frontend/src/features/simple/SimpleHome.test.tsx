@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { installFakeAudio } from '@/test/fakeAudio'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
@@ -200,26 +201,7 @@ describe('SM-04 Simple shell & home + SM-11 Help, helper call & practice mode', 
     const phoneSpeak = vi.fn()
     vi.stubGlobal('speechSynthesis', { getVoices: () => [{ lang: 'kn-IN', name: 'Kannada' }], speak: phoneSpeak, cancel: vi.fn() })
     vi.stubGlobal('SpeechSynthesisUtterance', class {})
-    const started: unknown[] = []
-    class FakeBuffer {
-      duration = 0.3
-      sampleRate = 24000
-      getChannelData() {
-        return new Float32Array([0.5])
-      }
-    }
-    vi.stubGlobal(
-      'AudioContext',
-      class {
-        state = 'running'
-        currentTime = 0
-        destination = {}
-        resume = async () => undefined
-        decodeAudioData = async () => new FakeBuffer()
-        createBuffer = () => new FakeBuffer()
-        createBufferSource = () => ({ connect: () => undefined, start: (t: number) => started.push(t), stop: () => undefined, onended: null })
-      },
-    )
+    const plays = installFakeAudio()
     // A one-clip pack saying 'home'.
     const header = new TextEncoder().encode(JSON.stringify({ v: 1, lang: 'kn', clips: { home: [0, 3] } }))
     const file = new Uint8Array(4 + header.length + 3)
@@ -243,7 +225,7 @@ describe('SM-04 Simple shell & home + SM-11 Help, helper call & practice mode', 
     await waitFor(() => expect(screen.queryByTestId('voice-pack-progress')).not.toBeInTheDocument())
 
     fireEvent.click(screen.getByTestId('simple-speak-btn'))
-    await waitFor(() => expect(started).toHaveLength(1))
+    await waitFor(() => expect(plays).toHaveLength(1))
     expect(phoneSpeak).not.toHaveBeenCalled()
   })
 })

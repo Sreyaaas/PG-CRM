@@ -11,6 +11,7 @@ import {
   usePackState,
 } from './packs'
 import { VOICE_PACKS } from './packs.generated'
+import { installFakeAudio, type FakePlay } from '@/test/fakeAudio'
 import { resetVoiceForTest, sayAmount, speak, stopSpeaking, useHasVoice, useVoiceUnavailable } from './speak'
 
 /** A pack file as tools/make_voice_packs.py writes it, with 3 bytes per clip. */
@@ -21,34 +22,16 @@ function makePack(ids: string[]): ArrayBuffer {
   const buf = new Uint8Array(4 + header.length + ids.length * 3)
   new DataView(buf.buffer).setUint32(0, header.length, true)
   buf.set(header, 4)
+  ids.forEach((_, i) => buf.fill(i + 1, 4 + header.length + i * 3, 4 + header.length + i * 3 + 3))
   return buf.buffer
 }
 
-const sources: { start: ReturnType<typeof vi.fn>; onended: (() => void) | null; id: number }[] = []
-
-class FakeBuffer {
-  duration = 0.4
-  sampleRate = 24000
-  getChannelData() {
-    return new Float32Array([0.5, 0.5])
-  }
+/** The bytes a line made of these clips (by their place in the pack) should have. */
+function clipBytes(...places: number[]): number[] {
+  return places.flatMap((i) => [i + 1, i + 1, i + 1])
 }
 
-class FakeAudioContext {
-  state = 'running'
-  currentTime = 0
-  destination = {}
-  resume = vi.fn(async () => undefined)
-  decodeAudioData = vi.fn(async () => new FakeBuffer())
-  createBuffer() {
-    return new FakeBuffer()
-  }
-  createBufferSource() {
-    const s = { buffer: null, onended: null, connect: () => undefined, start: vi.fn(), stop: vi.fn(), id: sources.length }
-    sources.push(s)
-    return s
-  }
-}
+let plays: FakePlay[] = []
 
 const NUMBERS = [...Array.from({ length: 100 }, (_, n) => `n${n}`), 'n200', 'n500', 't5000', 't34000', 'w-lakh', 'w-crore', 'w-rupees', 'w-rupee']
 
@@ -57,7 +40,7 @@ describe('Voice packs', () => {
     localStorage.clear()
     resetSimpleModeForTest()
     resetVoiceForTest()
-    sources.length = 0
+    plays = installFakeAudio()
   })
 
   afterEach(() => {
@@ -94,7 +77,6 @@ describe('Voice packs', () => {
   })
 
   test('the pack downloads with progress, then the language has a voice', async () => {
-    vi.stubGlobal('AudioContext', FakeAudioContext)
     const file = makePack(['home'])
     const real = VOICE_PACKS.kn
     VOICE_PACKS.kn = { url: '/voice/kn-test.pack', bytes: file.byteLength }
@@ -115,7 +97,6 @@ describe('Voice packs', () => {
   })
 
   test('a pack that cannot be downloaded leaves the language without a voice', async () => {
-    vi.stubGlobal('AudioContext', FakeAudioContext)
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })))
     const voice = renderHook(() => useHasVoice('te'))
     await act(() => loadPack('te', { download: true }))
@@ -123,7 +104,6 @@ describe('Voice packs', () => {
   })
 
   test('just after a language change, a line waits for the pack and plays it', async () => {
-    vi.stubGlobal('AudioContext', FakeAudioContext)
     const phoneSpeak = vi.fn()
     // The phone lists a Telugu voice that says nothing: it must not be used.
     vi.stubGlobal('speechSynthesis', {
@@ -147,16 +127,16 @@ describe('Voice packs', () => {
     const line = speak('home')
     await Promise.resolve()
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    expect(sources).toHaveLength(0) // still loading
+    expect(plays).toHaveLength(0) // still loading
     arrive(new Response(file))
-    await vi.waitFor(() => expect(sources).toHaveLength(1))
-    sources[0].onended?.()
+    await vi.waitFor(() => expect(plays).toHaveLength(1))
+    expect(await plays[0].bytes()).toEqual(clipBytes(0))
+    plays[0].end()
     await line
     expect(phoneSpeak).not.toHaveBeenCalled()
   })
 
   test('a line still waiting for its pack is dropped when a newer line is asked for', async () => {
-    vi.stubGlobal('AudioContext', FakeAudioContext)
     const file = makePack(['home', 'back'])
     const real = VOICE_PACKS.kn
     VOICE_PACKS.kn = { url: '/voice/kn-test.pack', bytes: file.byteLength }
@@ -173,14 +153,14 @@ describe('Voice packs', () => {
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
     arrive(new Response(file))
     await first
-    await vi.waitFor(() => expect(sources).toHaveLength(1))
-    sources[0].onended?.()
+    await vi.waitFor(() => expect(plays).toHaveLength(1))
+    expect(await plays[0].bytes()).toEqual(clipBytes(1)) // only "back" played
+    plays[0].end()
     await second
-    expect(sources).toHaveLength(1) // only "back" played
+    expect(plays).toHaveLength(1)
   })
 
   test('without download, nothing is fetched when the pack is not on the phone', async () => {
-    vi.stubGlobal('AudioContext', FakeAudioContext)
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     await loadPack('te', { download: false })
@@ -188,35 +168,34 @@ describe('Voice packs', () => {
   })
 
   test('speak() plays the recorded line instead of the phone voice', async () => {
-    vi.stubGlobal('AudioContext', FakeAudioContext)
     const phoneSpeak = vi.fn()
     vi.stubGlobal('speechSynthesis', { getVoices: () => [], speak: phoneSpeak, cancel: vi.fn() })
     vi.stubGlobal('SpeechSynthesisUtterance', class {})
     setSimpleModePref('lang', 'kn')
-    setPackForTest('kn', makePack(['home', 'say-amount#0', ...NUMBERS]))
+    const ids = ['home', 'say-amount#0', ...NUMBERS]
+    setPackForTest('kn', makePack(ids))
     const unavailable = renderHook(() => useVoiceUnavailable())
 
     const done = sayAmount(525000)
-    await vi.waitFor(() => expect(sources).toHaveLength(4))
-    // One after another: each starts later than the one before.
-    const starts = sources.map((s) => s.start.mock.calls[0][0] as number)
-    expect(starts).toEqual([...starts].sort((a, b) => a - b))
-    sources[3].onended?.()
+    // One sound: the clips joined in order (5000, 200, 50, rupees).
+    await vi.waitFor(() => expect(plays).toHaveLength(1))
+    const at = (id: string) => ids.indexOf(id)
+    expect(await plays[0].bytes()).toEqual(clipBytes(at('t5000'), at('n200'), at('n50'), at('w-rupees')))
+    plays[0].end()
     await done
     expect(phoneSpeak).not.toHaveBeenCalled()
     expect(unavailable.result.current).toBe(false)
   })
 
   test('a new line cuts off the one playing', async () => {
-    vi.stubGlobal('AudioContext', FakeAudioContext)
     setSimpleModePref('lang', 'kn')
     setPackForTest('kn', makePack(['home', 'back']))
     const first = speak('home')
-    await vi.waitFor(() => expect(sources).toHaveLength(1))
+    await vi.waitFor(() => expect(plays).toHaveLength(1))
     const second = speak('back')
     await expect(first).resolves.toBeUndefined()
-    await vi.waitFor(() => expect(sources).toHaveLength(2))
-    sources[1].onended?.()
+    await vi.waitFor(() => expect(plays).toHaveLength(2))
+    plays[1].end()
     await second
   })
 })

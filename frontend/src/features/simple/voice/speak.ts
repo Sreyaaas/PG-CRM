@@ -228,12 +228,12 @@ export async function speak(
   const lang: Lang = explicitLang ?? chosen
   stopSpeaking()
   const mine = lineSeq
-  if (canPlayPacks()) {
-    // Start the sound player now, inside the tap: after a wait the phone would block it.
-    primeAudio()
+  if (canPlayPacks() && lang === chosen && !packReady(lang)) {
     // Just after a language change its pack is still loading: wait for it rather than fall back to the phone's voice,
-    // which for Kannada or Telugu is often silent.
-    if (lang === chosen && !packReady(lang)) await packWithin(lang, PACK_WAIT_MS)
+    // which for Kannada or Telugu is often silent. Start the sound player now, inside the tap: after a wait the phone
+    // would block it.
+    primeAudio()
+    await packWithin(lang, PACK_WAIT_MS)
     if (mine !== lineSeq) return
   }
   const clips = canPlayPacks() ? clipsForPhrase(lang, key, vars) : null
